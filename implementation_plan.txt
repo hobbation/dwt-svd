@@ -1,0 +1,54 @@
+DWT-SVD Watermarking Enhancement Plan
+
+This plan details the implementation of the future work outlined in steps.txt. The primary goal is to shift from arbitrary parameter selection to a mathematically justified approach, fix resolution inconsistencies, and establish a robust evaluation framework against various attacks.
+
+--- User Review Required ---
+* Video Resolution: To resolve the dimension inconsistency, I plan to completely remove the hardcoded 640x480 resizing and dynamically process videos at their native resolution (e.g., 1920x1080) or a parameterized target (e.g., 1280x720). Does this align with your data collection needs?
+* Alpha Range: We need to define a range of alpha values to sweep through for Stage 1. I recommend [0.01, 0.05, 0.1, 0.15, 0.2].
+* Dataset Size for Experiments: Running a full grid search (5 wavelets * 3 levels * 4 subbands * 5 alphas = 300 runs) per video might be computationally expensive. I suggest we run this on a small subset of videos first to find the global optimum parameters, and then apply those to the rest.
+
+--- Proposed Changes ---
+
+1. Core Processing Adjustments (Resolution Independence)
+Files to modify: run_video_watermark.py & process_all_samples.py
+- Remove the hardcoded target_size = (640, 480).
+- Automatically inherit dimensions from the source cv2.VideoCapture.
+- Pass dynamic dimensions downwards to the DWT block configurations.
+- Ensure the extraction phase uses the exact dimensions the video was processed at.
+
+2. Experiment Automation & Optimization (The Two-Stage Pipeline)
+File to create: optimization_sweep.py
+This script will act as the orchestrator for the Two-Stage decision process:
+- Stage 1 (Parameter Optimization): We fix the Wavelet (e.g., Haar) and Subband (e.g., LL), and sweep through DWT Levels (1, 2, 3) and alpha strengths. We will record PSNR, SSIM, and NC to find the optimal balance between imperceptibility and robustness.
+- Stage 2 (Wavelet Optimization): Using the optimal alpha and Level from Stage 1, we sweep through Wavelet Families (Haar, db2, db4, sym2, sym4) and Subbands (LL, LH, HL, HH) to finalize the best frequency domain approach.
+- Outputs: Generates a rich CSV (e.g., parameter_sweep_results.csv) with columns: Wavelet, Level, Subband, Alpha, Watermarked_PSNR, Watermarked_SSIM, Watermark_NC, Extracted_PSNR, Extracted_SSIM.
+
+3. Attack Simulation Framework
+File to create: attacks.py
+Implement an attack module containing the following functions (applied to frames or the video stream):
+- Gaussian Noise: Add varying intensities of normally distributed noise.
+- Salt-and-Pepper Noise: Add impulse noise.
+- Compression: Simulate JPEG/MPEG compression artifacts.
+- Temporal Attacks: Implement frame_dropping and frame_averaging.
+- Spatial Attacks: Implement cropping, brightness_contrast_mod, and scaling_resizing.
+
+File to create: evaluate_robustness.py
+- Loads a single watermarked video produced by the optimal parameters.
+- Runs it through all 8 attack profiles in attacks.py.
+- Extracts the watermark post-attack and calculates PSNR, SSIM, and NC.
+- Outputs robustness_results.csv.
+
+4. Metric Collection Utilities
+File to create: metrics.py
+- Refactor and centralize mathematical functions: calculate_psnr, calculate_ssim, calculate_nc.
+- Ensure they handle arrays flexibly regardless of input shape (handling the resolution independence).
+
+--- Verification Plan ---
+
+Automated Tests
+- Run `python optimization_sweep.py --sample sample/video1.mp4 --quick_test` which runs a minimal subset of variables to ensure the loop works and CSV is created without crashing.
+- Run `python evaluate_robustness.py --video outputs/watermarked_test.mp4` to verify each attack function correctly manipulates the video and successfully extracts a (potentially degraded) watermark.
+
+Manual Verification
+- Manually review the output parameter_sweep_results.csv to confirm all 5 target metrics (Watermarked PSNR/SSIM, Watermark NC, Extracted PSNR/SSIM) are populated correctly.
+- Ensure no frames are structurally distorted or artificially cropped to 640x480 by reviewing the output video in an external media player.

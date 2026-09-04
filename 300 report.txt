@@ -1,0 +1,55 @@
+# Watermarking Parameter Analysis
+
+Based on the dataset provided, we are evaluating the eternal trade-off in watermarking: **Imperceptibility (Watermarked PSNR/SSIM)** versus **Robustness/Recovery (Extracted PSNR/SSIM & NC)**.
+
+Here is the breakdown of how each parameter impacts the system and the mathematically optimal choices.
+
+## 1. Key Trends Identified
+
+### Alpha ($\alpha$) - The Strength
+* **Too Low (`0.01`)**: The watermark is barely embedded. While the video looks perfect (PSNR > 48dB), the Extracted SSIM drops to unusable levels (0.3 - 0.7) across almost all configurations.
+* **Too High (`0.15` - `0.20`)**: The watermark survives perfectly (NC ~ 0.9999), but the video quality is severely degraded. Watermarked PSNR drops into the 25–33 dB range, meaning the watermark will likely be visible as noise or blockiness.
+* **The Sweet Spot**: **`0.05` and `0.10`** provide the best compromise.
+
+### DWT Level
+* **Level 1**: Modifies too large a portion of the image. Visual quality (PSNR) struggles to stay above 40 dB without sacrificing extraction quality.
+* **Level 3**: Hides the watermark in a very deep, small frequency representation. Visual quality is excellent (PSNR often > 46dB), but extraction quality (Extracted SSIM) degrades significantly compared to Level 2.
+* **The Sweet Spot**: **Level 2** is the most consistent performer across all metrics.
+
+### Subband
+* While `LH`, `HL`, and `HH` (high frequencies) are often chosen for imperceptibility, they are mathematically fragile in this SVD scheme.
+* **`LL` (Low-Low)** consistently yields the highest Normalized Correlation (NC) and Extracted SSIM without unfairly punishing the Watermarked PSNR (when combined with Level 2).
+
+### Wavelet Family
+* `db2` and `sym2` perform **mathematically identically** in your dataset and outperform `haar`.
+* For example, compared to `haar`, `db2` extracts a much higher quality watermark (Extracted SSIM of `0.970` vs `0.956`) while maintaining identical visual quality on the host video.
+
+---
+
+## 2. Top Recommended Configurations
+
+Based on the data, here are the absolute best parameter combinations to use moving forward:
+
+### 🏆 1. The "Golden" Balance (Highly Recommended)
+**`Wavelet: db2` (or `sym2`) | `Level: 2` | `Subband: LL` | `Alpha: 0.05`**
+* **Watermarked PSNR:** `46.83 dB` *(Incredible visual quality; completely invisible)*
+* **Watermarked SSIM:** `0.998`
+* **Watermark NC:** `0.9996` *(Near-perfect robustness)*
+* **Extracted SSIM:** `0.970` *(Highly recognizable extraction)*
+> **Why it wins:** It maintains a massive ~47 dB PSNR (well above the 35 dB standard) while still recovering the watermark with 97% structural similarity.
+
+### 🛡️ 2. The Robustness Focus
+**`Wavelet: db2` (or `sym2`) | `Level: 2` | `Subband: LL` | `Alpha: 0.10`**
+* **Watermarked PSNR:** `39.03 dB` *(Good visual quality, generally imperceptible)*
+* **Watermarked SSIM:** `0.992`
+* **Watermark NC:** `0.9999` *(Perfect mathematical recovery)*
+* **Extracted SSIM:** `0.981` *(Perfect visual recovery)*
+> **Why it wins:** If your video undergoes heavy attacks (compression, noise), this higher alpha guarantees near-flawless watermark recovery, while still keeping the host video's PSNR at a respectable 39 dB.
+
+### ⚖️ 3. The Deep-Level Alternative
+**`Wavelet: db4` | `Level: 3` | `Subband: LL` | `Alpha: 0.10`**
+* **Watermarked PSNR:** `46.32 dB` 
+* **Watermarked SSIM:** `0.997`
+* **Watermark NC:** `0.9995` 
+* **Extracted SSIM:** `0.959`
+> **Why it wins:** If you are required to use a deeper level (Level 3), `db4` manages to keep the extraction quality high (0.959) without completely sacrificing the host video.

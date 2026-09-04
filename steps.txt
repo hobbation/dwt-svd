@@ -1,0 +1,46 @@
+For watermarking ::
+
+you shouldn’t simply state that α = 0.05 and LL are the best parameters unless you demonstrate why.
+
+I would structure the parameter selection around four variables:
+
+DWT wavelet - Haar, db2, db4, sym2, sym4
+
+DWT level - 1, 2, 3
+
+Subband - LL, LH, HL, HH
+
+Embedding strength α
+
+For every combination, calculate at least:
+
+1. Watermarked PSNR ↑
+2. Watermarked SSIM ↑
+3. Watermark NC ↑
+4. Extracted/restored PSNR ↑
+5. Extracted/restored SSIM ↑
+
+And test the watermark after attacks:
+
+* Gaussian noise
+* Salt-and-pepper noise
+* JPEG/MPEG compression
+* Frame dropping
+* Frame averaging
+* Cropping
+* Brightness/contrast modification
+* Scaling/resizing
+
+Your current code focses every frame to
+target_size = (640, 480)
+
+while your CSV contains experiments where the original is 1920×1080 and final dimensions are 1280×720.
+
+should be consistent
+
+
+And even you can decide parameters in two stages
+Stage 1 : parameter optimization 
+In which you can add psnr, ssim and nc
+Stage 2: wavelet optimization
+Lh, ll etc

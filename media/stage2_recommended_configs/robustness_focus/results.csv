@@ -1,0 +1,2 @@
+name,wavelet,level,subband,alpha,watermarked_psnr_db,watermarked_ssim,watermark_nc,extracted_psnr_db,extracted_ssim,original_image,watermarked_image,extracted_watermark
+robustness_focus,db2,2,LL,0.1,38.505729127839714,0.9969271357573593,0.9999375517607516,21.547670833713717,0.9783855123365298,media/stage2_recommended_configs\robustness_focus\original.png,media/stage2_recommended_configs\robustness_focus\watermarked.png,media/stage2_recommended_configs\robustness_focus\extracted_watermark.png

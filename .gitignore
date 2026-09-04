@@ -1,0 +1,33 @@
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Generated video and frame outputs
+media/output/
+media/output_with_audio/
+media/output_1280x720_with_audio/
+media/removed_watermark_with_audio/
+media/removed_watermark_1280x720_with_audio/
+media/image_watermark_tests/
+media/stage2_recommended_configs/
+media/stage2_robustness/
+outputs/
+
+# Keep experiment reports while excluding generated image artifacts
+!media/image_watermark_tests/
+media/image_watermark_tests/*
+!media/image_watermark_tests/*.csv
+!media/stage2_recommended_configs/
+media/stage2_recommended_configs/*
+!media/stage2_recommended_configs/*.csv
+!media/stage2_recommended_configs/*/
+!media/stage2_recommended_configs/*/results.csv
+!media/stage2_robustness/
+media/stage2_robustness/*
+!media/stage2_robustness/*.csv
+!media/stage2_robustness/*/
+!media/stage2_robustness/*/robustness_results.csv
+
+# Local generated files
+*.video_only.mp4

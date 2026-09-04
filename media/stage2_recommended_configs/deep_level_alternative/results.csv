@@ -1,0 +1,2 @@
+name,wavelet,level,subband,alpha,watermarked_psnr_db,watermarked_ssim,watermark_nc,extracted_psnr_db,extracted_ssim,original_image,watermarked_image,extracted_watermark
+deep_level_alternative,db4,3,LL,0.1,45.22236455108139,0.9984964251125894,0.9997001283541898,23.834011879257982,0.950331937613457,media/stage2_recommended_configs\deep_level_alternative\original.png,media/stage2_recommended_configs\deep_level_alternative\watermarked.png,media/stage2_recommended_configs\deep_level_alternative\extracted_watermark.png

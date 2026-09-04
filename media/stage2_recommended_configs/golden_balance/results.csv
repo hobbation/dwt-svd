@@ -1,0 +1,2 @@
+name,wavelet,level,subband,alpha,watermarked_psnr_db,watermarked_ssim,watermark_nc,extracted_psnr_db,extracted_ssim,original_image,watermarked_image,extracted_watermark
+golden_balance,db2,2,LL,0.05,45.393388056645314,0.9985127831700078,0.999640898075918,25.086508109137103,0.9664054273216346,media/stage2_recommended_configs\golden_balance\original.png,media/stage2_recommended_configs\golden_balance\watermarked.png,media/stage2_recommended_configs\golden_balance\extracted_watermark.png
