@@ -411,3 +411,87 @@ For the current image evidence, the recommended default for robustness is:
 When host-image imperceptibility is the stricter requirement, use:
 
 **Wavelet `db2`, DWT Level `2`, Subband `LL`, Alpha `0.05`.**
+
+## 13. Extended Image-Only Robustness Testing
+
+The original robustness stage used one severity level for each attack. The next image-compatible step was completed without introducing video-only behavior: multiple severities were tested for every existing image attack, and several attacks were applied sequentially.
+
+### 13.1 Severity design
+
+Three severity levels were evaluated for each of the six image attacks:
+
+| Attack | Low | Medium | High |
+|---|---|---|---|
+| Gaussian noise | sigma `5` | sigma `10` | sigma `20` |
+| Salt-and-pepper noise | amount `0.005` | amount `0.01` | amount `0.03` |
+| JPEG compression | quality `90` | quality `50` | quality `30` |
+| Cropping | fraction `0.10` | fraction `0.20` | fraction `0.30` |
+| Brightness/contrast | brightness `5`, contrast `1.05` | brightness `10`, contrast `1.1` | brightness `20`, contrast `1.2` |
+| Scaling/resizing | scale `0.90` | scale `0.75` | scale `0.50` |
+
+The severity run contains 54 evaluations:
+
+$$6 \text{ attacks} \times 3 \text{ severities} \times 3 \text{ configurations} = 54$$
+
+The full data is in [severity_results.csv](media/stage2_extended_robustness/severity_results.csv). Per-configuration images and extracted watermarks are under [media/stage2_extended_robustness/severity_levels](media/stage2_extended_robustness/severity_levels).
+
+### 13.2 Average extracted SSIM by severity
+
+The following values average the three Stage 2 configurations for each attack and severity:
+
+| Attack | Low | Medium | High |
+|---|---:|---:|---:|
+| Gaussian noise | 0.731970 | 0.456067 | 0.272529 |
+| Salt-and-pepper noise | 0.426266 | 0.375164 | 0.367828 |
+| JPEG compression | 0.947995 | 0.858035 | 0.782249 |
+| Cropping | 0.887889 | 0.881522 | 0.930661 |
+| Brightness/contrast | 0.921246 | 0.922640 | 0.923917 |
+| Scaling/resizing | 0.568555 | 0.536845 | 0.507403 |
+
+The severity results show several important behaviors:
+
+- Gaussian noise has a clear monotonic degradation as sigma increases.
+- JPEG quality reduction also produces a clear gradual decline.
+- Scaling becomes progressively more damaging as the downscale becomes stronger.
+- Brightness/contrast changes remain comparatively stable across the tested range.
+- Salt-and-pepper noise is already highly destructive at low severity; the averages do not decline monotonically because impulse placement and clipping affect the recovered structure.
+- Cropping remains relatively strong because the implementation crops centrally and resizes the remaining image back to the expected dimensions; its high-severity result should therefore be interpreted as a property of this specific crop-and-resize procedure, not as universal crop immunity.
+
+### 13.3 Combined attack sequences
+
+Four sequential attack chains were evaluated for every Stage 2 configuration:
+
+| Sequence | Operations in order |
+|---|---|
+| `compression_resize` | JPEG quality `50` -> scale `0.75` |
+| `noise_compression` | Gaussian sigma `10` -> JPEG quality `50` |
+| `crop_brightness` | Crop fraction `0.20` -> brightness `10`, contrast `1.1` |
+| `noise_resize_compression` | Gaussian sigma `10` -> scale `0.75` -> JPEG quality `50` |
+
+This produced 12 combined evaluations:
+
+$$4 \text{ sequences} \times 3 \text{ configurations} = 12$$
+
+The complete data is in [combined_attack_results.csv](media/stage2_extended_robustness/combined_attack_results.csv). Per-configuration artifacts are under [media/stage2_extended_robustness/combined_attacks](media/stage2_extended_robustness/combined_attacks).
+
+### 13.4 Combined-sequence averages
+
+| Sequence | Average NC | Average extracted SSIM | Average attacked PSNR |
+|---|---:|---:|---:|
+| Compression -> resize | 0.987166 | 0.545683 | 34.0122 |
+| Noise -> compression | 0.985472 | 0.417119 | 32.9974 |
+| Crop -> brightness | 0.998562 | 0.901236 | 10.0643 |
+| Noise -> resize -> compression | 0.981507 | 0.514670 | 32.7055 |
+
+Combined attacks are more representative of a processing pipeline than isolated attacks. The results indicate:
+
+- Noise followed by compression is more damaging than compression alone.
+- Adding resizing to noise and compression creates the lowest average NC among the combined sequences.
+- Crop followed by brightness preserves high watermark structure, although the host-image PSNR is low because cropping changes the spatial content.
+- The strongest combined degradation in this set is the three-step noise, resize, and compression sequence.
+
+### 13.5 Extended-test conclusion
+
+The extended image tests reinforce the earlier Stage 2 conclusion: `robustness_focus` (`db2`, Level 2, LL, alpha `0.10`) is the configuration to carry forward when attacked recovery is the primary objective. The severity and combined tests also show that robustness is attack-specific. Noise, downscaling, and their combinations remain substantially harder than brightness/contrast changes or moderate cropping.
+
+These extended tests are still image-only. They do not simulate frame timing, frame loss, temporal averaging, MPEG motion estimation, or audio/video synchronization.

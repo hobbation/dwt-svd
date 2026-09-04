@@ -28,6 +28,8 @@ media/stage2_robustness/*
 !media/stage2_robustness/*.csv
 !media/stage2_robustness/*/
 !media/stage2_robustness/*/robustness_results.csv
+media/stage2_extended_robustness/*
+!media/stage2_extended_robustness/*.csv
 
 # Local generated files
 *.video_only.mp4
