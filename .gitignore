@@ -31,5 +31,13 @@ media/stage2_robustness/*
 media/stage2_extended_robustness/*
 !media/stage2_extended_robustness/*.csv
 
+# Generated video experiment binaries and previews
+media/video_baseline/
+media/video_stage2/
+media/video_all_samples/inputs/
+media/video_all_samples/results/
+!media/video_all_samples/reports/
+!media/video_all_samples/reports/*.csv
+
 # Local generated files
 *.video_only.mp4

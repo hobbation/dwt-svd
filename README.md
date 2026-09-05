@@ -208,6 +208,67 @@ $$NC(a,b) = \frac{a \cdot b}{\|a\|\|b\|}$$
 
 The shared functions validate that compared arrays have the same shape and return `0.0` for a zero-norm NC comparison.
 
+## Next Steps
+
+The current experiments establish a complete `640x480` image and video baseline. The next useful phase is to repeat the workflow at higher resolution and broaden the evidence before treating any configuration as generally optimal.
+
+### Repeat the complete project at 1280x720
+
+Run the image Stage 1 sweep at `1280x720` using the same host image and watermark:
+
+```powershell
+.\.venv\Scripts\python.exe optimization_sweep.py `
+	--image eabc51c8a7c1ac63c554d2e37d60edc7.jpg `
+	--watermark sample/watermark.png `
+	--width 1280 `
+	--height 720 `
+	--output media/image_watermark_tests/all_300_parameter_sweep_eabc_1280x720.csv
+```
+
+Then process the three Stage 2 configurations independently at the same size:
+
+```powershell
+.\.venv\Scripts\python.exe stage2_recommended_configs.py `
+	--image eabc51c8a7c1ac63c554d2e37d60edc7.jpg `
+	--watermark sample/watermark.png `
+	--width 1280 `
+	--height 720 `
+	--output media/stage2_recommended_configs_1280x720
+```
+
+The image attack suite should then be rerun against those new Stage 2 outputs, including the severity-level and combined-attack experiments. Results should remain in separate `1280x720` directories so they can be compared directly with the existing `640x480` reports.
+
+### Repeat the video study at 1280x720
+
+The three Stage 2 video configurations can be evaluated at the higher target size:
+
+```powershell
+.\.venv\Scripts\python.exe video_stage2_experiment.py `
+	--video sample/test2.mp4 `
+	--watermark sample/watermark.png `
+	--output media/video_stage2_1280x720/test2 `
+	--width 1280 `
+	--height 720 `
+	--metric-stride 10
+```
+
+Repeat this command for `milky.mp4`, `test_small2.mp4`, and the Earth parts. Use a separate output directory for every sample and resolution. Compare frame count, duration, host PSNR/SSIM, watermark NC, extracted SSIM, encoding time, output size, and audio synchronization against the `640x480` baseline.
+
+### Recommended follow-up experiments
+
+1. Repeat the 300-combination image grid at `1280x720` and compare the selected parameters with the `640x480` results.
+2. Run the three Stage 2 configurations at both resolutions across every available MP4 sample.
+3. Repeat all attacks at multiple severity levels for every video sample, not only for images.
+4. Add combined video attack chains such as noise -> resize -> MPEG compression.
+5. Test frame dropping and frame averaging at several rates and temporal window sizes.
+6. Repeat the study with multiple host images and watermark images to measure content dependence.
+7. Add automated audio synchronization and frame-count checks to every video run.
+8. Record processing time, memory use, encoded file size, and codec settings alongside quality metrics.
+9. Investigate blind extraction and compare it with the current non-blind method.
+10. Define a formal selection score or Pareto analysis instead of choosing a winner from one metric alone.
+
+The existing `640x480` results should remain the reference baseline. Higher-resolution and broader experiments should be reported separately rather than replacing the validated baseline files.
+
 ## Limitations and Interpretation
 
 - Results use one host image and one watermark per published experiment.

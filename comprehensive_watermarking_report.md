@@ -412,6 +412,327 @@ When host-image imperceptibility is the stricter requirement, use:
 
 **Wavelet `db2`, DWT Level `2`, Subband `LL`, Alpha `0.05`.**
 
+## 14. Video Implementation and Evaluation
+
+### 14.1 Video implementation scope
+
+The video phase was implemented after the image experiments. It processes a video frame by frame using the same generalized DWT-SVD embedder and non-blind extraction logic used by the image workflow.
+
+The new video pipeline supports:
+
+- Configurable output width and height
+- Configurable wavelet family
+- DWT levels `1`, `2`, or `3`
+- Subbands `LL`, `LH`, `HL`, and `HH`
+- Configurable alpha
+- Configurable SVD rank
+- Frame-level metric sampling using `--metric-stride`
+- Watermarked and restored video outputs
+- Audio remuxing with `ffmpeg` when available
+- Preview images for selected frames
+
+The default video configuration is the robustness-focused image configuration:
+
+| Parameter | Default |
+|---|---|
+| Wavelet | `db2` |
+| DWT level | `2` |
+| Subband | `LL` |
+| Alpha | `0.10` |
+| SVD rank | `128` |
+| Output size | `640x480` |
+
+The video implementation is separated into these files:
+
+- `video_pipeline.py`: configurable frame processing, generalized removal, audio remuxing, and baseline metrics
+- `video_attacks.py`: spatial, codec, and temporal video transformations
+- `evaluate_video_attacks.py`: attack generation and sampled watermark recovery metrics
+- `video_stage2_experiment.py`: runs all three Stage 2 configurations independently
+
+### 14.2 Video processing sequence
+
+For every source frame:
+
+1. Read the source frame with OpenCV.
+2. Resize it to the configured target dimensions.
+3. Embed the watermark in the selected luminance DWT subband.
+4. Write the watermarked frame to a temporary video-only stream.
+5. Reconstruct a restored frame by subtracting the configured watermark contribution.
+6. Write the restored frame to a second temporary stream.
+7. On sampled frames, calculate host PSNR, host SSIM, watermark NC, restored PSNR, and restored SSIM.
+8. Close the video streams.
+9. Remux the original audio into the watermarked and restored outputs when `ffmpeg` is available.
+
+The pipeline intentionally does not use `-shortest` during remuxing. This prevents a shorter audio stream from truncating the video stream. The validation run preserved all 115 source frames and the complete 3.83-second duration.
+
+### 14.3 Video baseline input and integrity validation
+
+The first complete video run used:
+
+| Item | Value |
+|---|---|
+| Source | `sample/test_small.mp4` |
+| Source resolution | `1920x1080` |
+| Output resolution | `640x480` |
+| Source/output frame rate | `30 fps` |
+| Source/output frames | `115` |
+| Source/output duration | `3.83 seconds` |
+| Metric stride | Every 10th frame |
+| Sampled metric frames | `12` |
+
+The baseline output was validated for frame count, dimensions, duration, and audio preservation. No frame loss occurred in the baseline processing path.
+
+### 14.4 Video Stage 2 baseline results
+
+All three selected configurations were processed independently on the same video:
+
+| Configuration | Wavelet | Level | Alpha | Host PSNR | Host SSIM | NC | Restored PSNR | Restored SSIM |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `golden_balance` | `db2` | 2 | 0.05 | 45.120672 | 0.996753 | 0.995273 | 58.183962 | 0.999889 |
+| `robustness_focus` | `db2` | 2 | 0.10 | 38.646294 | 0.992257 | 0.994539 | 56.416018 | 0.999831 |
+| `deep_level_alternative` | `db4` | 3 | 0.10 | 44.759311 | 0.996358 | 0.994934 | 58.169924 | 0.999881 |
+
+The video baseline reproduces the image-level trade-off:
+
+- `golden_balance` provides the highest host PSNR and host SSIM among the three video runs.
+- `robustness_focus` uses stronger embedding and therefore has lower host PSNR, but it is intended to survive degradation better.
+- `deep_level_alternative` retains high host quality but uses a deeper decomposition.
+
+### 14.5 Video attack framework
+
+Nine attacks were applied to each watermarked video:
+
+| Attack | Setting |
+|---|---|
+| Gaussian noise | sigma `10` on every frame |
+| Salt-and-pepper noise | amount `0.01` on every frame |
+| JPEG compression | quality `30` per frame |
+| MPEG/H.264 compression | `libx264`, CRF `28` |
+| Cropping | centered crop fraction `0.20`, restored to frame size |
+| Brightness/contrast | brightness `10`, contrast `1.1` |
+| Scaling/resizing | scale `0.75`, restored to frame size |
+| Frame dropping | drops every 10th frame |
+| Frame averaging | averages each frame with its previous frame |
+
+The full evaluation produced 321 sampled attack rows. Most attacks retained 115 frames. Frame dropping produced 104 frames, as expected from removing every tenth frame.
+
+### 14.6 Video attack averages
+
+The following table averages the three Stage 2 configurations for each attack:
+
+| Attack | Average NC | Average extracted SSIM |
+|---|---:|---:|
+| Gaussian noise | 0.984319 | 0.676369 |
+| Salt-and-pepper noise | 0.983871 | 0.587757 |
+| JPEG compression | 0.986315 | 0.789160 |
+| MPEG/H.264 compression | 0.987423 | 0.760180 |
+| Cropping | 0.976613 | 0.693430 |
+| Brightness/contrast | 0.991674 | 0.795493 |
+| Scaling/resizing | 0.981780 | 0.672597 |
+| Frame dropping | 0.988086 | 0.785502 |
+| Frame averaging | 0.989337 | 0.775111 |
+
+Brightness/contrast had the strongest average extracted SSIM. Salt-and-pepper noise was the most damaging by average extracted SSIM. Compression, frame dropping, and frame averaging retained comparatively strong recovery in this short test video. Cropping had the lowest average NC because spatial content changed substantially.
+
+### 14.7 Video configuration comparison
+
+The sampled attack averages by configuration were:
+
+| Configuration | Attack | Average NC | Average extracted SSIM |
+|---|---|---:|---:|
+| `golden_balance` | Gaussian noise | 0.984000 | 0.650668 |
+| `golden_balance` | Salt-and-pepper | 0.985956 | 0.598738 |
+| `golden_balance` | JPEG | 0.985026 | 0.775680 |
+| `golden_balance` | MPEG/H.264 | 0.988209 | 0.753390 |
+| `golden_balance` | Cropping | 0.974891 | 0.718695 |
+| `golden_balance` | Brightness/contrast | 0.992337 | 0.821479 |
+| `golden_balance` | Scaling | 0.977463 | 0.607507 |
+| `golden_balance` | Frame dropping | 0.987966 | 0.772757 |
+| `golden_balance` | Frame averaging | 0.989147 | 0.761803 |
+| `robustness_focus` | Gaussian noise | 0.986133 | 0.696689 |
+| `robustness_focus` | Salt-and-pepper | 0.986046 | 0.601897 |
+| `robustness_focus` | JPEG | 0.989329 | 0.834149 |
+| `robustness_focus` | MPEG/H.264 | 0.989550 | 0.788072 |
+| `robustness_focus` | Cropping | 0.980398 | 0.729885 |
+| `robustness_focus` | Brightness/contrast | 0.992091 | 0.820704 |
+| `robustness_focus` | Scaling | 0.986057 | 0.744042 |
+| `robustness_focus` | Frame dropping | 0.990454 | 0.826789 |
+| `robustness_focus` | Frame averaging | 0.991481 | 0.807406 |
+| `deep_level_alternative` | Gaussian noise | 0.982824 | 0.681751 |
+| `deep_level_alternative` | Salt-and-pepper | 0.979612 | 0.562636 |
+| `deep_level_alternative` | JPEG | 0.984591 | 0.757651 |
+| `deep_level_alternative` | MPEG/H.264 | 0.984511 | 0.739078 |
+| `deep_level_alternative` | Cropping | 0.974550 | 0.631709 |
+| `deep_level_alternative` | Brightness/contrast | 0.990595 | 0.744297 |
+| `deep_level_alternative` | Scaling | 0.981819 | 0.666243 |
+| `deep_level_alternative` | Frame dropping | 0.985838 | 0.756959 |
+| `deep_level_alternative` | Frame averaging | 0.987384 | 0.756123 |
+
+`robustness_focus` has the strongest recovered watermark SSIM for most attack classes and is the best overall candidate for the next video experiments. Its main advantage is visible under JPEG, MPEG/H.264, scaling, frame dropping, and frame averaging.
+
+### 14.8 Video result artifacts
+
+The complete video result tree is [media/video_stage2](media/video_stage2):
+
+- `video_stage2_summary.csv`: one baseline row per Stage 2 configuration
+- `video_robustness_summary.csv`: all sampled video attack metrics
+- One directory per configuration
+- Each configuration directory contains `watermarked.mp4`, `restored.mp4`, `video_metrics.csv`, previews, and an `attacks` directory
+- Each attack directory contains the attacked video, an extracted watermark preview, and the aggregate attack CSV
+
+The first baseline validation is in [media/video_baseline](media/video_baseline). The independent configurable pipeline can also be run directly with `video_pipeline.py`.
+
+### 14.9 Video reproduction commands
+
+Run one configurable video baseline:
+
+```powershell
+.\.venv\Scripts\python.exe video_pipeline.py `
+  --video sample/test_small.mp4 `
+  --watermark sample/watermark.png `
+  --output-watermarked media/video_baseline/watermarked.mp4 `
+  --output-restored media/video_baseline/restored.mp4 `
+  --report media/video_baseline/video_metrics.csv `
+  --preview-dir media/video_baseline/previews
+```
+
+Run all three Stage 2 configurations and all nine video attacks:
+
+```powershell
+.\.venv\Scripts\python.exe video_stage2_experiment.py `
+  --video sample/test_small.mp4 `
+  --watermark sample/watermark.png `
+  --output media/video_stage2 `
+  --width 640 `
+  --height 480 `
+  --metric-stride 10
+```
+
+To use a different working resolution, change `--width` and `--height`. To calculate metrics more frequently, lower `--metric-stride` to `1`, at the cost of additional processing time.
+
+### 14.10 Video limitations
+
+The current video run is a complete baseline and attack evaluation, but the evidence remains limited:
+
+1. It uses one short video, `sample/test_small.mp4`, with 115 frames.
+2. It uses one output size, `640x480`, although the pipeline is configurable.
+3. The video attack settings use one severity each.
+4. Frame dropping changes the frame count, so its temporal alignment is evaluated using a source-frame mapping rather than one-to-one frame identity.
+5. MPEG/H.264 compression requires `ffmpeg` and produces a video-only attacked stream.
+6. Audio is preserved in baseline watermarked/restored outputs when `ffmpeg` is available; attack streams are evaluated as video streams.
+7. More videos, resolutions, codec settings, attack severities, and combined temporal/spatial attacks are still needed for general conclusions.
+
+## 15. Multi-Sample Video Evaluation
+
+### 15.1 Scope
+
+The video workflow was expanded from one short sample to all four MP4 samples present in the `sample` directory:
+
+| Source sample | Original frames | Original resolution | Duration |
+|---|---:|---|---:|
+| `earth_no_audio.mp4` | 901 | `1280x720` | 30.03 seconds |
+| `milky.mp4` | 221 | `1280x720` | 7.37 seconds |
+| `test2.mp4` | 113 | `1920x1080` | 3.77 seconds |
+| `test_small2.mp4` | 68 | `1920x1080` | 2.27 seconds |
+
+The Earth video was split into three independently processable parts because it was substantially longer than the other samples. The generated parts contained 550, 300, and 51 frames, totaling all 901 source frames:
+
+| Processing unit | Frames | Resolution | Duration |
+|---|---:|---|---:|
+| `earth_part_00.mp4` | 550 | `1280x720` | 18.33 seconds |
+| `earth_part_01.mp4` | 300 | `1280x720` | 10.00 seconds |
+| `earth_part_02.mp4` | 51 | `1280x720` | 1.70 seconds |
+
+All six processing units were resized to `640x480` and evaluated with all three Stage 2 configurations. Every configuration received the same nine video attacks.
+
+### 15.2 Coverage
+
+The complete multi-sample run contains:
+
+- 6 processing units
+- 3 configurations per unit
+- 18 baseline configuration runs
+- 9 attacks per configuration
+- 3,528 sampled attack metric rows
+
+The attack row count is larger for longer videos because metrics are sampled every 10th frame. Frame dropping produces fewer output frames and therefore fewer sampled rows.
+
+### 15.3 Multi-sample baseline averages
+
+These values average the six processing units for each configuration:
+
+| Configuration | Units | Average host PSNR | Average host SSIM | Average NC | Average restored SSIM |
+|---|---:|---:|---:|---:|---:|
+| `golden_balance` | 6 | 45.616988 | 0.993403 | 0.999267 | 0.998602 |
+| `robustness_focus` | 6 | 38.792024 | 0.984303 | 0.998231 | 0.998563 |
+| `deep_level_alternative` | 6 | 45.142475 | 0.992760 | 0.999126 | 0.998597 |
+
+The multi-sample averages preserve the Stage 2 trade-off observed earlier:
+
+- `golden_balance` provides the highest average host PSNR and host SSIM.
+- `robustness_focus` intentionally accepts lower host quality for stronger attacked recovery.
+- `deep_level_alternative` retains high host quality but remains the deeper-level alternative.
+
+### 15.4 Multi-sample attack averages
+
+The following results average all available sampled rows across six processing units and three configurations:
+
+| Attack | Rows | Average NC | Average extracted SSIM |
+|---|---:|---:|---:|
+| Gaussian noise | 396 | 0.970979 | 0.385844 |
+| Salt-and-pepper noise | 396 | 0.986344 | 0.487649 |
+| JPEG compression | 396 | 0.985275 | 0.643740 |
+| MPEG/H.264 compression | 396 | 0.993930 | 0.708049 |
+| Cropping | 396 | 0.994983 | 0.808611 |
+| Brightness/contrast | 396 | 0.996272 | 0.885262 |
+| Scaling/resizing | 396 | 0.978251 | 0.569945 |
+| Frame dropping | 360 | 0.983070 | 0.618714 |
+| Frame averaging | 396 | 0.981306 | 0.603104 |
+
+The larger multi-sample study shows that the most difficult attack in this dataset is Gaussian noise, followed by scaling/resizing and salt-and-pepper noise. Brightness/contrast remains the least damaging by extracted SSIM. MPEG/H.264 compression performs better than the pixel-noise attacks under the tested settings.
+
+### 15.5 Multi-sample configuration averages after attacks
+
+Across all six processing units and nine attacks, the configuration-level averages were:
+
+| Configuration | Attack rows | Average NC | Average extracted SSIM |
+|---|---:|---:|---:|
+| `golden_balance` | 1,176 | 0.982956 | 0.615442 |
+| `robustness_focus` | 1,176 | 0.991774 | 0.707780 |
+| `deep_level_alternative` | 1,176 | 0.982151 | 0.580903 |
+
+The result strengthens the selection of `robustness_focus` for video use. It has the highest average NC and extracted SSIM across all samples, parts, and attack types. The ranking is based on a larger population than the original one-video study, although it still depends on the selected videos and attack settings.
+
+### 15.6 Multi-sample artifacts and reproduction
+
+All multi-sample outputs are stored under [media/video_all_samples](media/video_all_samples):
+
+- `inputs/`: copied source samples and split Earth parts
+- `results/<sample_unit>/`: separate three-configuration results for each unit
+- `reports/all_video_stage2_baselines.csv`: 18 baseline rows
+- `reports/all_video_attack_results.csv`: 3,528 sampled attack rows
+
+The aggregation script is `aggregate_video_samples.py`. The processing commands were:
+
+```powershell
+.\.venv\Scripts\python.exe video_stage2_experiment.py `
+  --video <sample-or-earth-part> `
+  --watermark sample/watermark.png `
+  --output <separate-output-directory> `
+  --width 640 `
+  --height 480 `
+  --metric-stride 10
+```
+
+After all processing units completed:
+
+```powershell
+.\.venv\Scripts\python.exe aggregate_video_samples.py `
+  --root media/video_all_samples
+```
+
+No sample was substituted for another: the three ordinary MP4 samples were processed intact, and the entire 901-frame Earth source was processed through its three parts.
+
 ## 13. Extended Image-Only Robustness Testing
 
 The original robustness stage used one severity level for each attack. The next image-compatible step was completed without introducing video-only behavior: multiple severities were tested for every existing image attack, and several attacks were applied sequentially.
