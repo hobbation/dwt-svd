@@ -1,0 +1,60 @@
+DWT-SVD Watermarking: Stage 2 Robustness Attack Analysis Report
+====================================================================
+
+1. OVERVIEW OF THE TEST
+-----------------------
+This test evaluated how well the watermark survives when the host video is subjected to standard signal processing attacks. We compared the three recommended configurations from Stage 1:
+
+1. Golden Balance: Wavelet db2 | Level 2 | Subband LL | Alpha 0.05
+2. Robustness Focus: Wavelet db2 | Level 2 | Subband LL | Alpha 0.10
+3. Deep Level Alternative: Wavelet db4 | Level 3 | Subband LL | Alpha 0.10
+
+The metrics used to judge survival were Watermark Normalized Correlation (NC) and Extracted SSIM. An NC closer to 1.0 and higher SSIM means the watermark was successfully recovered.
+
+2. ATTACK-BY-ATTACK BREAKDOWN
+-----------------------------
+A. Gaussian Noise (sigma=10)
+- Winner: Robustness Focus (NC: 0.995, Extracted SSIM: 0.532)
+- Loser: Golden Balance (NC: 0.983, Extracted SSIM: 0.394)
+- Notes: Noise heavily damages the watermark. The higher alpha (0.10) in Robustness Focus is absolutely necessary here to keep the watermark recognizable.
+
+B. Salt and Pepper Noise (amount=0.01)
+- Winner: Robustness Focus (NC: 0.987, Extracted SSIM: 0.469)
+- Loser: Deep Level Alternative (NC: 0.975, Extracted SSIM: 0.222)
+- Notes: Level 3 (Deep Level Alternative) completely fails against impulse noise. The watermark is essentially destroyed (SSIM 0.22). Level 2 holds up much better.
+
+C. JPEG Compression (quality=30)
+- Winner: Robustness Focus (NC: 0.999, Extracted SSIM: 0.865)
+- Loser: Deep Level Alternative (NC: 0.998, Extracted SSIM: 0.728)
+- Notes: Robustness Focus survives heavy compression brilliantly, retaining 86.5% structural similarity. Golden Balance also does decently (0.752), but the higher alpha shows its worth here.
+
+D. Cropping (crop_fraction=0.2)
+- Winner: Robustness Focus (NC: 0.997, Extracted SSIM: 0.913)
+- Runner Up: Golden Balance (NC: 0.997, Extracted SSIM: 0.909)
+- Notes: All configurations survive spatial cropping extremely well. This proves that embedding in the LL subband provides excellent spatial distribution of the watermark.
+
+E. Brightness & Contrast (brightness=10; contrast=1.1)
+- Winner: Robustness Focus (NC: 0.999, Extracted SSIM: 0.932)
+- Runner Up: Golden Balance (NC: 0.999, Extracted SSIM: 0.925)
+- Notes: The DWT-SVD method is highly resilient to illumination changes. The watermark is perfectly extracted across all three configurations.
+
+F. Scaling / Resizing (scale=0.75)
+- Winner: Robustness Focus (NC: 0.988, Extracted SSIM: 0.569)
+- Loser: Deep Level Alternative (NC: 0.988, Extracted SSIM: 0.504)
+- Notes: Downscaling loses frequency information, damaging the watermark across the board. Robustness Focus is the only one that manages to keep the SSIM above 0.55.
+
+3. KEY CONCLUSIONS
+------------------
+1. "Robustness Focus" (Alpha 0.10) is King: This configuration won 100% of the attack tests. If the video is going to be uploaded to social media (which applies heavy compression) or transmitted over noisy channels, Alpha 0.10 is strictly required.
+
+2. Level 3 is Too Fragile: The "Deep Level Alternative" (Level 3) performed worst in almost every test. Decomposing the image three times makes the watermark too compressed and highly vulnerable to noise (Salt & Pepper destroyed it) and scaling. We can definitively rule out Level 3 for robust watermarking.
+
+3. "Golden Balance" (Alpha 0.05) is for Controlled Environments: It survived Cropping and Brightness/Contrast attacks almost as well as the 0.10 alpha. However, it struggled against Noise and Scaling. It should only be used if visual imperceptibility is the strict priority and the video will not face severe degradation.
+
+4. FINAL RECOMMENDATION
+-----------------------
+For a real-world application where robustness against attacks is required, use the ROBUSTNESS FOCUS configuration:
+-> Wavelet: db2 (or sym2)
+-> DWT Level: 2
+-> Subband: LL
+-> Alpha: 0.10

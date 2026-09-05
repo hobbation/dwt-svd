@@ -115,14 +115,46 @@ def mpeg_compression_video(input_path, output_path, crf=28):
     return {"input_frames": frame_count, "output_frames": frame_count, "fps": fps, "width": width, "height": height}
 
 
-VIDEO_ATTACKS = (
-    ("gaussian_noise", gaussian_noise_video, {"sigma": 10}),
-    ("salt_and_pepper_noise", salt_and_pepper_video, {"amount": 0.01}),
-    ("jpeg_compression", jpeg_compression_video, {"quality": 30}),
-    ("mpeg_compression", mpeg_compression_video, {"crf": 28}),
-    ("cropping", cropping_video, {"crop_fraction": 0.2}),
-    ("brightness_contrast", brightness_contrast_video, {"brightness": 10, "contrast": 1.1}),
-    ("scaling_resizing", scaling_video, {"scale": 0.75}),
-    ("frame_dropping", frame_dropping_video, {"drop_interval": 10}),
-    ("frame_averaging", frame_averaging_video, {}),
-)
+VIDEO_ATTACK_PROFILES = {
+    "low": (
+        ("gaussian_noise", gaussian_noise_video, {"sigma": 5}),
+        ("salt_and_pepper_noise", salt_and_pepper_video, {"amount": 0.005}),
+        ("jpeg_compression", jpeg_compression_video, {"quality": 90}),
+        ("mpeg_compression", mpeg_compression_video, {"crf": 18}),
+        ("cropping", cropping_video, {"crop_fraction": 0.1}),
+        ("brightness_contrast", brightness_contrast_video, {"brightness": 5, "contrast": 1.05}),
+        ("scaling_resizing", scaling_video, {"scale": 0.9}),
+        ("frame_dropping", frame_dropping_video, {"drop_interval": 30}),
+        ("frame_averaging", frame_averaging_video, {}),
+    ),
+    "medium": (
+        ("gaussian_noise", gaussian_noise_video, {"sigma": 10}),
+        ("salt_and_pepper_noise", salt_and_pepper_video, {"amount": 0.01}),
+        ("jpeg_compression", jpeg_compression_video, {"quality": 50}),
+        ("mpeg_compression", mpeg_compression_video, {"crf": 28}),
+        ("cropping", cropping_video, {"crop_fraction": 0.2}),
+        ("brightness_contrast", brightness_contrast_video, {"brightness": 10, "contrast": 1.1}),
+        ("scaling_resizing", scaling_video, {"scale": 0.75}),
+        ("frame_dropping", frame_dropping_video, {"drop_interval": 10}),
+        ("frame_averaging", frame_averaging_video, {}),
+    ),
+    "high": (
+        ("gaussian_noise", gaussian_noise_video, {"sigma": 20}),
+        ("salt_and_pepper_noise", salt_and_pepper_video, {"amount": 0.03}),
+        ("jpeg_compression", jpeg_compression_video, {"quality": 30}),
+        ("mpeg_compression", mpeg_compression_video, {"crf": 35}),
+        ("cropping", cropping_video, {"crop_fraction": 0.3}),
+        ("brightness_contrast", brightness_contrast_video, {"brightness": 20, "contrast": 1.2}),
+        ("scaling_resizing", scaling_video, {"scale": 0.5}),
+        ("frame_dropping", frame_dropping_video, {"drop_interval": 5}),
+        ("frame_averaging", frame_averaging_video, {}),
+    ),
+}
+
+VIDEO_ATTACKS = VIDEO_ATTACK_PROFILES["medium"]
+
+
+def get_video_attacks(profile="medium"):
+    if profile not in VIDEO_ATTACK_PROFILES:
+        raise ValueError("attack profile must be one of: low, medium, high")
+    return VIDEO_ATTACK_PROFILES[profile]

@@ -1,0 +1,5 @@
+host,watermark,width,height,rows,report
+fronalpstock_big,javascript_logo,640,480,300,media/internet_image_results\fronalpstock_big\javascript_logo\parameter_sweep_results.csv
+fronalpstock_big,project_watermark,640,480,300,media/internet_image_results\fronalpstock_big\project_watermark\parameter_sweep_results.csv
+transparency_demo,javascript_logo,640,480,300,media/internet_image_results\transparency_demo\javascript_logo\parameter_sweep_results.csv
+transparency_demo,project_watermark,640,480,300,media/internet_image_results\transparency_demo\project_watermark\parameter_sweep_results.csv

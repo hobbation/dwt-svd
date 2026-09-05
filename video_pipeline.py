@@ -24,6 +24,36 @@ DEFAULT_CONFIG = {
 DEFAULT_SIZE = (640, 480)
 
 
+def resize_video_frame(frame, target_size, mode="stretch"):
+    if mode == "stretch":
+        return cv2.resize(frame, target_size, interpolation=cv2.INTER_AREA)
+    if mode != "fit":
+        raise ValueError("resize mode must be 'stretch' or 'fit'")
+    target_width, target_height = target_size
+    source_height, source_width = frame.shape[:2]
+    scale = min(target_width / source_width, target_height / source_height)
+    resized_width = max(1, round(source_width * scale))
+    resized_height = max(1, round(source_height * scale))
+    resized = cv2.resize(frame, (resized_width, resized_height), interpolation=cv2.INTER_AREA)
+    fitted = np.zeros((target_height, target_width, 3), dtype=np.uint8)
+    left = (target_width - resized_width) // 2
+    top = (target_height - resized_height) // 2
+    fitted[top:top + resized_height, left:left + resized_width] = resized
+    return fitted
+
+
+def metric_summary(values):
+    if not values:
+        return {"mean": 0.0, "min": 0.0, "max": 0.0, "std": 0.0}
+    array = np.asarray(values, dtype=np.float64)
+    return {
+        "mean": round(float(np.mean(array)), 6),
+        "min": round(float(np.min(array)), 6),
+        "max": round(float(np.max(array)), 6),
+        "std": round(float(np.std(array)), 6),
+    }
+
+
 def video_properties(video_path):
     capture = cv2.VideoCapture(video_path)
     if not capture.isOpened():
@@ -98,7 +128,7 @@ def mux_audio(video_only_path, source_path, output_path):
     return True
 
 
-def process_video(source_path, watermark, output_watermarked_path, output_restored_path, configuration=None, target_size=DEFAULT_SIZE, metric_stride=10, preview_dir=None):
+def process_video(source_path, watermark, output_watermarked_path, output_restored_path, configuration=None, target_size=DEFAULT_SIZE, metric_stride=10, preview_dir=None, resize_mode="stretch"):
     configuration = {**DEFAULT_CONFIG, **(configuration or {})}
     os.makedirs(os.path.dirname(os.path.abspath(output_watermarked_path)), exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(output_restored_path)), exist_ok=True)
@@ -106,6 +136,9 @@ def process_video(source_path, watermark, output_watermarked_path, output_restor
     if not source_capture.isOpened():
         raise RuntimeError(f"Could not open video: {source_path}")
     fps = source_capture.get(cv2.CAP_PROP_FPS) or 25.0
+    source_frame_count = int(source_capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    source_width = int(source_capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+    source_height = int(source_capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
     width, height = target_size
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     watermarked_video_only = f"{output_watermarked_path}.video_only.mp4"
@@ -129,7 +162,7 @@ def process_video(source_path, watermark, output_watermarked_path, output_restor
         read_success, source_frame = source_capture.read()
         if not read_success:
             break
-        original_frame = cv2.resize(source_frame, target_size, interpolation=cv2.INTER_AREA)
+        original_frame = resize_video_frame(source_frame, target_size, resize_mode)
         watermarked_frame, *_ = embed_watermark_frame(
             original_frame,
             watermark,
@@ -168,15 +201,36 @@ def process_video(source_path, watermark, output_watermarked_path, output_restor
     return {
         **configuration,
         "frames_processed": frame_count,
+        "source_frames": source_frame_count,
+        "source_resolution": f"{source_width}x{source_height}",
+        "source_duration_seconds": round(source_frame_count / fps, 6) if fps else 0.0,
+        "frame_count_match": frame_count == source_frame_count,
         "target_resolution": f"{width}x{height}",
+        "output_duration_seconds": round(frame_count / fps, 6) if fps else 0.0,
         "fps": round(float(fps), 4),
         "metric_stride": metric_stride,
+        "resize_mode": resize_mode,
         "metric_frames": len(psnr_values),
-        "watermarked_psnr_db": round(float(np.mean(psnr_values)), 6) if psnr_values else 0.0,
-        "watermarked_ssim": round(float(np.mean(ssim_values)), 6) if ssim_values else 0.0,
-        "watermark_nc": round(float(np.mean(nc_values)), 6) if nc_values else 0.0,
-        "restored_psnr_db": round(float(np.mean(restored_psnr_values)), 6) if restored_psnr_values else 0.0,
-        "restored_ssim": round(float(np.mean(restored_ssim_values)), 6) if restored_ssim_values else 0.0,
+        "watermarked_psnr_db": metric_summary(psnr_values)["mean"],
+        "watermarked_psnr_min_db": metric_summary(psnr_values)["min"],
+        "watermarked_psnr_max_db": metric_summary(psnr_values)["max"],
+        "watermarked_psnr_std_db": metric_summary(psnr_values)["std"],
+        "watermarked_ssim": metric_summary(ssim_values)["mean"],
+        "watermarked_ssim_min": metric_summary(ssim_values)["min"],
+        "watermarked_ssim_max": metric_summary(ssim_values)["max"],
+        "watermarked_ssim_std": metric_summary(ssim_values)["std"],
+        "watermark_nc": metric_summary(nc_values)["mean"],
+        "watermark_nc_min": metric_summary(nc_values)["min"],
+        "watermark_nc_max": metric_summary(nc_values)["max"],
+        "watermark_nc_std": metric_summary(nc_values)["std"],
+        "restored_psnr_db": metric_summary(restored_psnr_values)["mean"],
+        "restored_psnr_min_db": metric_summary(restored_psnr_values)["min"],
+        "restored_psnr_max_db": metric_summary(restored_psnr_values)["max"],
+        "restored_psnr_std_db": metric_summary(restored_psnr_values)["std"],
+        "restored_ssim": metric_summary(restored_ssim_values)["mean"],
+        "restored_ssim_min": metric_summary(restored_ssim_values)["min"],
+        "restored_ssim_max": metric_summary(restored_ssim_values)["max"],
+        "restored_ssim_std": metric_summary(restored_ssim_values)["std"],
         "audio_preserved": audio_preserved,
     }
 
@@ -195,6 +249,7 @@ def main():
     parser.add_argument("--alpha", type=float, default=DEFAULT_CONFIG["alpha"])
     parser.add_argument("--svd-rank", type=int, default=DEFAULT_CONFIG["svd_rank"])
     parser.add_argument("--metric-stride", type=int, default=10)
+    parser.add_argument("--resize-mode", choices=("stretch", "fit"), default="stretch")
     parser.add_argument("--preview-dir")
     parser.add_argument("--report", required=True)
     args = parser.parse_args()
@@ -210,6 +265,7 @@ def main():
         target_size=(args.width, args.height),
         metric_stride=args.metric_stride,
         preview_dir=args.preview_dir,
+        resize_mode=args.resize_mode,
     )
     os.makedirs(os.path.dirname(os.path.abspath(args.report)), exist_ok=True)
     with open(args.report, "w", newline="", encoding="utf-8") as report_file:

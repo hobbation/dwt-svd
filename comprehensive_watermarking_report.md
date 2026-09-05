@@ -390,6 +390,45 @@ Use `--stage2-root`, `--watermark`, and `--output` to evaluate another Stage 2 r
 8. High NC alone does not prove visual recovery quality.
 9. Results may change with host content, watermark dimensions, codec behavior, or numerical precision.
 
+### 11.1 Countermeasures implemented
+
+The project has added controls to reduce several of these risks:
+
+- Aspect-ratio-preserving video resize mode (`fit`) with centered letterboxing.
+- Full-frame metric mode using `--metric-stride 1`.
+- Minimum, maximum, and standard-deviation fields alongside average baseline metrics.
+- Low, medium, and high video attack profiles.
+- Source/output frame-count, duration, resolution, and frame-count-match fields.
+- Four-source video evaluation, with the longer Earth sample split into three complete parts.
+- Frame dropping, frame averaging, JPEG compression, and MPEG/H.264 compression in the video attack framework.
+
+These controls improve experimental coverage and auditability, but they do not remove the need for more host images, watermarks, resolutions, codec settings, and attack severities.
+
+### 11.2 Higher-resolution validation
+
+A complete higher-resolution check was run on `sample/test2.mp4`:
+
+| Item | Value |
+|---|---|
+| Source | `test2.mp4` |
+| Source resolution | `1920x1080` |
+| Target resolution | `1280x720` |
+| Frames per configuration | `113` |
+| Frame-count match | `True` for all configurations |
+| Metric stride | `10` |
+| Attack coverage | All 9 video attacks |
+| Audio preservation | `True` |
+
+The measured baselines were:
+
+| Configuration | Host PSNR | Host SSIM | NC | Restored PSNR | Restored SSIM |
+|---|---:|---:|---:|---:|---:|
+| `golden_balance` | 47.168870 | 0.999539 | 0.998503 | 42.637084 | 0.984917 |
+| `robustness_focus` | 40.007402 | 0.998769 | 0.995883 | 41.606258 | 0.984642 |
+| `deep_level_alternative` | 47.142496 | 0.999541 | 0.998353 | 46.539120 | 0.999309 |
+
+This confirms that the higher-resolution path is operational and preserves frame integrity. It is a validation run, not yet a replacement for repeating the entire image and multi-sample video study at `1280x720`.
+
 Recommended next experiments:
 
 - Repeat the 300-case grid across multiple host images and watermarks.
@@ -816,3 +855,135 @@ Combined attacks are more representative of a processing pipeline than isolated 
 The extended image tests reinforce the earlier Stage 2 conclusion: `robustness_focus` (`db2`, Level 2, LL, alpha `0.10`) is the configuration to carry forward when attacked recovery is the primary objective. The severity and combined tests also show that robustness is attack-specific. Noise, downscaling, and their combinations remain substantially harder than brightness/contrast changes or moderate cropping.
 
 These extended tests are still image-only. They do not simulate frame timing, frame loss, temporal averaging, MPEG motion estimation, or audio/video synchronization.
+
+## 14. Internet-Sourced Dataset Expansion
+
+To reduce dependence on the original local samples, an additional public dataset was prepared under [media/internet_samples](media/internet_samples). Exact URLs and generated-variant metadata are recorded in [dataset_manifest.csv](media/internet_samples/dataset_manifest.csv).
+
+### 14.1 Public video sources and controlled variants
+
+Two publicly hosted W3C video samples were downloaded:
+
+- `sintel_trailer.mp4`
+- `bunny_trailer.mp4`
+
+Each source was converted into a controlled codec matrix:
+
+| Dimension | Values |
+|---|---|
+| Codec | H.264, H.265, MPEG-4 Part 2 |
+| Target bitrate | `500k`, `1500k`, `3000k` |
+| Frame rate | `15 FPS`, `30 FPS` |
+| File variants | 36 total |
+
+Two HLS streaming packages were also generated using H.264, `1500k`, 30 FPS, two-second segments, and a fixed GOP structure. The generated variants are controlled transformations of the downloaded sources, not independent source videos.
+
+All 36 file variants passed `ffprobe` validation, and both HLS playlists were generated successfully.
+
+### 14.2 Additional image sources
+
+The expanded image set contains two public host images and two watermark images:
+
+| Role | Asset |
+|---|---|
+| Host | `fronalpstock_big.jpg` |
+| Host | `transparency_demo.png` |
+| Watermark | `javascript_logo.png` |
+| Watermark | `project_watermark.png` |
+
+The public URLs are recorded in the dataset manifest. License and attribution information for externally sourced assets should be reviewed before redistributing the files or using them outside this experiment.
+
+### 14.3 Internet-image Stage 1 evaluation
+
+All four host/watermark pairings were evaluated using the complete 300-combination Stage 1 grid at `640x480`:
+
+$$4 \text{ pairings} \times 300 \text{ combinations} = 1200 \text{ experiments}$$
+
+The per-pairing reports are under [media/internet_image_results](media/internet_image_results), with the run summary in [internet_image_experiment_summary.csv](media/internet_image_results/internet_image_experiment_summary.csv).
+
+Each pairing produced exactly 300 rows. The strongest quality-filtered rows using host PSNR at least `35 dB` and host SSIM at least `0.98` were:
+
+| Host | Watermark | Wavelet | Level | Subband | Alpha | Host PSNR | Host SSIM | NC | Extracted SSIM |
+|---|---|---|---:|---|---:|---:|---:|---:|---:|
+| Fronalpstock | JavaScript logo | `sym4` | 3 | LH | 0.15 | 38.0819 | 0.987437 | 0.998370 | 0.956213 |
+| Fronalpstock | Project watermark | `db4` | 3 | HH | 0.20 | 39.1108 | 0.982462 | 0.999987 | 0.959380 |
+| Transparency demo | JavaScript logo | `sym4` | 1 | HL | 0.05 | 37.3536 | 0.980435 | 0.998342 | 0.949880 |
+| Transparency demo | Project watermark | `sym4` | 3 | HH | 0.10 | 42.5789 | 0.985444 | 0.999802 | 0.977047 |
+
+These results are important because the best quality-filtered band is not always `LL`, unlike the earlier single-image study. Host and watermark content affect the best DWT location and embedding strength. The robustness-focused `db2`/Level 2/LL/alpha `0.10` configuration remains the default candidate for cross-dataset comparisons, but these results demonstrate why additional hosts and watermarks are necessary.
+
+### 14.4 Next use of the expanded video dataset
+
+The 36 codec variants and 2 HLS packages are prepared for the next video experiment:
+
+1. Watermark representative variants from every codec, bitrate, and frame-rate class.
+2. Measure baseline host and extracted-watermark metrics.
+3. Compare file-based encoding against HLS segment reconstruction.
+4. Apply the nine video attacks to selected variants rather than only to the original sources.
+5. Report results grouped by codec, bitrate, frame rate, and streaming profile.
+
+This directly addresses codec dependence, bitrate sensitivity, frame-rate sensitivity, and streaming segmentation effects.
+
+### 14.5 Internet-video variant results
+
+The 36 file variants were processed with `db2`, Level 2, LL, alpha `0.10`, at `640x480` using aspect-ratio-preserving fit mode. The aggregate reports contain:
+
+- 36 baseline rows
+- 30,672 sampled attack rows
+- 9 attacks per variant
+
+Average baseline quality by codec was:
+
+| Codec | Variants | Average host PSNR | Average host SSIM | Average NC |
+|---|---:|---:|---:|---:|
+| H.264 | 12 | 43.064934 | 0.991894 | 0.992484 |
+| H.265 | 12 | 42.859895 | 0.991652 | 0.992377 |
+| MPEG-4 | 12 | 42.570387 | 0.991667 | 0.993498 |
+
+Across all file variants and attacks, average extracted SSIM by attack was:
+
+| Attack | Average NC | Average extracted SSIM |
+|---|---:|---:|
+| Cropping | 0.943503 | 0.652224 |
+| Brightness/contrast | 0.964902 | 0.575489 |
+| Frame averaging | 0.951414 | 0.563124 |
+| Gaussian noise | 0.953363 | 0.549763 |
+| Scaling/resizing | 0.949002 | 0.547403 |
+| MPEG compression | 0.949214 | 0.547357 |
+| JPEG compression | 0.947449 | 0.547303 |
+| Salt-and-pepper noise | 0.972173 | 0.547091 |
+| Frame dropping | 0.947317 | 0.544006 |
+
+The complete file-variant reports are [internet_video_variant_baselines.csv](media/internet_video_results/reports/internet_video_variant_baselines.csv) and [internet_video_variant_attacks.csv](media/internet_video_results/reports/internet_video_variant_attacks.csv).
+
+### 14.6 HLS streaming results
+
+Both two-second HLS packages were reconstructed into MP4 streams and evaluated with the same three configurations and nine attacks:
+
+- HLS streams: 2
+- Baseline rows: 6
+- Attack rows: 6,807
+
+Average HLS baseline quality by configuration was:
+
+| Configuration | Rows | Average host PSNR | Average host SSIM | Average NC |
+|---|---:|---:|---:|---:|
+| `golden_balance` | 2 | 49.571502 | 0.998170 | 0.994862 |
+| `robustness_focus` | 2 | 43.124896 | 0.994614 | 0.992666 |
+| `deep_level_alternative` | 2 | 49.505634 | 0.997900 | 0.993434 |
+
+Average HLS attack recovery was:
+
+| Attack | Average NC | Average extracted SSIM |
+|---|---:|---:|
+| Cropping | 0.928277 | 0.603068 |
+| Brightness/contrast | 0.961930 | 0.517766 |
+| Gaussian noise | 0.950394 | 0.513371 |
+| Salt-and-pepper noise | 0.966806 | 0.505462 |
+| Frame averaging | 0.936078 | 0.499566 |
+| JPEG compression | 0.944586 | 0.497638 |
+| MPEG compression | 0.946232 | 0.497479 |
+| Scaling/resizing | 0.930056 | 0.485265 |
+| Frame dropping | 0.930140 | 0.483961 |
+
+The HLS output is under [media/internet_video_results/hls](media/internet_video_results/hls). Compared with the file-variant matrix, reconstructed HLS streams show lower average extracted SSIM for most attacks. This indicates that segmentation and stream reconstruction introduce additional degradation beyond the nominal codec and bitrate settings. The result supports treating streaming delivery as a separate evaluation condition rather than assuming file-based codec results transfer directly.

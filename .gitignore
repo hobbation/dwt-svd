@@ -39,5 +39,24 @@ media/video_all_samples/results/
 !media/video_all_samples/reports/
 !media/video_all_samples/reports/*.csv
 
+# Internet dataset: keep manifests, source images, and CSV reports; exclude generated media
+media/internet_samples/videos/
+!media/internet_samples/images/
+!media/internet_samples/images/hosts/
+!media/internet_samples/images/hosts/*
+!media/internet_samples/images/watermarks/
+!media/internet_samples/images/watermarks/*
+!media/internet_samples/dataset_manifest.csv
+media/internet_video_results/*
+!media/internet_video_results/reports/
+!media/internet_video_results/reports/*.csv
+media/limitations_fit_check/
+media/limitations_low_attack_check/
+media/video_1280x720_check/
+
+# Copied report package is intentionally tracked
+!report_check/
+!report_check/**
+
 # Local generated files
 *.video_only.mp4

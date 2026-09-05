@@ -6,7 +6,7 @@ import cv2
 
 from metrics import calculate_nc, calculate_psnr, calculate_ssim
 from optimization_sweep import extract_watermark
-from video_attacks import VIDEO_ATTACKS
+from video_attacks import get_video_attacks
 
 
 def source_index_for_attack(attack_name, output_index, drop_interval=10):
@@ -99,6 +99,7 @@ def main():
     parser.add_argument("--subband", choices=("LL", "LH", "HL", "HH"), default="LL")
     parser.add_argument("--alpha", type=float, default=0.10)
     parser.add_argument("--metric-stride", type=int, default=10)
+    parser.add_argument("--attack-profile", choices=("low", "medium", "high"), default="medium")
     args = parser.parse_args()
     watermark = cv2.imread(args.watermark, cv2.IMREAD_GRAYSCALE)
     if watermark is None:
@@ -106,7 +107,7 @@ def main():
     os.makedirs(args.output, exist_ok=True)
     configuration = {"wavelet": args.wavelet, "level": args.level, "subband": args.subband, "alpha": args.alpha}
     rows = []
-    for attack_name, attack_function, parameters in VIDEO_ATTACKS:
+    for attack_name, attack_function, parameters in get_video_attacks(args.attack_profile):
         attack_path = os.path.join(args.output, f"{attack_name}.mp4")
         current_rows, properties = evaluate_attack(
             args.source,

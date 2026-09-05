@@ -1,0 +1,4 @@
+wavelet,level,subband,alpha,svd_rank,frames_processed,target_resolution,fps,metric_stride,metric_frames,watermarked_psnr_db,watermarked_ssim,watermark_nc,restored_psnr_db,restored_ssim,audio_preserved,configuration
+db2,2,LL,0.05,128,115,640x480,30.0,10,12,45.120672,0.996753,0.995273,58.183962,0.999889,True,golden_balance
+db2,2,LL,0.1,128,115,640x480,30.0,10,12,38.646294,0.992257,0.994539,56.416018,0.999831,True,robustness_focus
+db4,3,LL,0.1,128,115,640x480,30.0,10,12,44.759311,0.996358,0.994934,58.169924,0.999881,True,deep_level_alternative

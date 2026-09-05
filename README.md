@@ -269,6 +269,41 @@ Repeat this command for `milky.mp4`, `test_small2.mp4`, and the Earth parts. Use
 
 The existing `640x480` results should remain the reference baseline. Higher-resolution and broader experiments should be reported separately rather than replacing the validated baseline files.
 
+## Limitation Countermeasures Already Implemented
+
+The project now includes concrete controls for several limitations:
+
+- **Aspect-ratio distortion:** video processing supports `--resize-mode fit`, which preserves the source aspect ratio with letterboxing. The older `stretch` mode remains available for compatibility.
+- **Sparse video metrics:** use `--metric-stride 1` to calculate metrics for every frame. Reports now include mean, minimum, maximum, and standard deviation for baseline metrics.
+- **Single attack severity:** video attacks support `low`, `medium`, and `high` profiles through `evaluate_video_attacks.py --attack-profile ...`.
+- **Frame integrity:** baseline reports include source frame count, processed frame count, source/output duration, source resolution, target resolution, and `frame_count_match`.
+- **Multi-sample dependence:** the complete four-sample study and split Earth parts are aggregated by `aggregate_video_samples.py` rather than relying on one short video.
+- **Temporal attack coverage:** frame dropping and frame averaging are implemented and included in the video attack matrix.
+- **Codec coverage:** JPEG and MPEG/H.264 compression are both evaluated.
+
+Examples:
+
+```powershell
+.\.venv\Scripts\python.exe video_stage2_experiment.py `
+	--video sample/test2.mp4 `
+	--watermark sample/watermark.png `
+	--output media/video_stage2_fit_all_frames/test2 `
+	--width 640 `
+	--height 480 `
+	--resize-mode fit `
+	--metric-stride 1
+```
+
+```powershell
+.\.venv\Scripts\python.exe evaluate_video_attacks.py `
+	--source sample/test2.mp4 `
+	--watermarked media/video_stage2_fit_all_frames/test2/robustness_focus/watermarked.mp4 `
+	--watermark sample/watermark.png `
+	--output media/video_attack_profiles/test2 `
+	--attack-profile high `
+	--metric-stride 1
+```
+
 ## Limitations and Interpretation
 
 - Results use one host image and one watermark per published experiment.
@@ -285,3 +320,37 @@ The existing `640x480` results should remain the reference baseline. Higher-reso
 - [Stage 2 summary CSV](media/stage2_recommended_configs/stage2_summary.csv)
 - [Robustness summary CSV](media/stage2_robustness/robustness_results.csv)
 - [Comprehensive report](comprehensive_watermarking_report.md)
+
+## Expanded Internet Dataset
+
+Additional public samples and controlled codec variants are stored under [media/internet_samples](media/internet_samples). Their source URLs and generated conditions are recorded in [dataset_manifest.csv](media/internet_samples/dataset_manifest.csv).
+
+The dataset contains:
+
+- 2 public source videos
+- 36 H.264, H.265, and MPEG-4 variants across 3 bitrates and 2 frame rates
+- 2 HLS streaming packages with two-second segments
+- 2 additional host images
+- 2 watermark images
+- 1,200 completed Stage 1 image experiments across all four host/watermark pairings
+
+Prepare or reproduce the video variants with:
+
+```powershell
+.\.venv\Scripts\python.exe prepare_internet_dataset.py
+```
+
+Run the full image matrix with:
+
+```powershell
+.\.venv\Scripts\python.exe run_internet_image_experiments.py
+```
+
+The per-pairing image reports are in [media/internet_image_results](media/internet_image_results). External assets should be checked for license and attribution requirements before redistribution.
+
+The internet video results are in [media/internet_video_results](media/internet_video_results):
+
+- 36 codec/bitrate/frame-rate variant baselines and attack reports
+- 2 reconstructed HLS stream evaluations
+- Separate aggregate CSV reports for file variants
+- Separate HLS output trees for streaming-condition comparisons

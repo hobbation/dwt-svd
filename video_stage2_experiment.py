@@ -24,7 +24,7 @@ def write_rows(path, rows):
         writer.writerows(rows)
 
 
-def run_configuration(video_path, watermark, output_root, name, configuration, width, height, metric_stride):
+def run_configuration(video_path, watermark, output_root, name, configuration, width, height, metric_stride, resize_mode):
     configuration_dir = os.path.join(output_root, name)
     attacks_dir = os.path.join(configuration_dir, "attacks")
     watermarked_path = os.path.join(configuration_dir, "watermarked.mp4")
@@ -40,6 +40,7 @@ def run_configuration(video_path, watermark, output_root, name, configuration, w
         target_size=(width, height),
         metric_stride=metric_stride,
         preview_dir=preview_dir,
+        resize_mode=resize_mode,
     )
     baseline["configuration"] = name
     write_rows(metrics_path, [baseline])
@@ -76,6 +77,7 @@ def main():
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--metric-stride", type=int, default=10)
+    parser.add_argument("--resize-mode", choices=("stretch", "fit"), default="stretch")
     args = parser.parse_args()
     watermark = cv2.imread(args.watermark, cv2.IMREAD_GRAYSCALE)
     if watermark is None:
@@ -94,6 +96,7 @@ def main():
             args.width,
             args.height,
             args.metric_stride,
+            args.resize_mode,
         )
         baseline_rows.append(baseline)
         attack_rows.extend(current_attacks)
