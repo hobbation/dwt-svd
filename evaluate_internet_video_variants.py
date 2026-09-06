@@ -20,6 +20,8 @@ CONFIGURATION = {
 
 def write_rows(path, rows):
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if not rows:
+        return
     with open(path, "w", newline="", encoding="utf-8") as report_file:
         writer = csv.DictWriter(report_file, fieldnames=rows[0].keys())
         writer.writeheader()
@@ -39,9 +41,13 @@ def main():
     if watermark is None:
         raise SystemExit(f"Could not read watermark: {args.watermark}")
 
+    variants_dir = os.path.join(args.root, "videos", "variants")
+    if not os.path.exists(variants_dir):
+        raise SystemExit(f"Variants directory not found: {variants_dir}. Run prepare_internet_dataset.py first.")
+
     variant_paths = sorted(
-        os.path.join(args.root, "videos", "variants", name)
-        for name in os.listdir(os.path.join(args.root, "videos", "variants"))
+        os.path.join(variants_dir, name)
+        for name in os.listdir(variants_dir)
         if name.lower().endswith(".mp4")
     )
     if len(variant_paths) != 36:

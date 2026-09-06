@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--output", default=os.path.join("media", "internet_image_results"))
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
+    parser.add_argument("--quick_test", action="store_true")
     args = parser.parse_args()
     rows = []
     for host_name, host_relative_path in HOSTS:
@@ -39,7 +40,7 @@ def main():
             report_dir = os.path.join(args.output, host_name, watermark_name)
             report_path = os.path.join(report_dir, "parameter_sweep_results.csv")
             print(f"Processing host={host_name}, watermark={watermark_name}")
-            count = run_sweep(host, watermark, report_path, quick_test=False)
+            count = run_sweep(host, watermark, report_path, quick_test=args.quick_test)
             rows.append({
                 "host": host_name,
                 "watermark": watermark_name,

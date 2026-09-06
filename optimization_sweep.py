@@ -18,6 +18,19 @@ SUBBANDS = ("LL", "LH", "HL", "HH")
 
 
 def extract_watermark(original_image, watermarked_image, watermark, alpha, wavelet, level, subband):
+    if subband not in ("LL", "LH", "HL", "HH"):
+        raise ValueError(f"subband must be one of: LL, LH, HL, HH; got {subband}")
+    if len(original_image.shape) == 2:
+        original_image = cv2.cvtColor(original_image, cv2.COLOR_GRAY2BGR)
+    if len(watermarked_image.shape) == 2:
+        watermarked_image = cv2.cvtColor(watermarked_image, cv2.COLOR_GRAY2BGR)
+    if original_image.shape != watermarked_image.shape:
+        watermarked_image = cv2.resize(
+            watermarked_image, (original_image.shape[1], original_image.shape[0])
+        )
+    if len(watermark.shape) == 3:
+        watermark = cv2.cvtColor(watermark, cv2.COLOR_BGR2GRAY)
+
     original_y = cv2.cvtColor(original_image, cv2.COLOR_BGR2YCrCb)[:, :, 0]
     watermarked_y = cv2.cvtColor(watermarked_image, cv2.COLOR_BGR2YCrCb)[:, :, 0]
     original_coefficients = pywt.wavedec2(original_y.astype(np.float64), wavelet, level=level)
@@ -36,12 +49,12 @@ def extract_watermark(original_image, watermarked_image, watermark, alpha, wavel
     original_singular_values = np.linalg.svd(original_subband, compute_uv=False)
     watermarked_singular_values = np.linalg.svd(watermarked_subband, compute_uv=False)
     watermark_left, _, watermark_right = np.linalg.svd(watermark_resized, full_matrices=False)
-    rank = min(len(original_singular_values), len(watermarked_singular_values), len(watermark_left[0]))
+    rank = min(len(original_singular_values), len(watermarked_singular_values), watermark_left.shape[1])
     recovered_values = (watermarked_singular_values[:rank] - original_singular_values[:rank]) / alpha
     recovered = watermark_left[:, :rank] @ np.diag(recovered_values) @ watermark_right[:rank, :]
     recovered_range = recovered.max() - recovered.min()
     if recovered_range == 0:
-        return np.zeros_like(watermark)
+        return np.zeros((original_subband.shape[0], original_subband.shape[1]), dtype=np.uint8)
     recovered = 255 * (recovered - recovered.min()) / recovered_range
     return np.clip(recovered, 0, 255).astype(np.uint8)
 

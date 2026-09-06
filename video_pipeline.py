@@ -46,11 +46,19 @@ def metric_summary(values):
     if not values:
         return {"mean": 0.0, "min": 0.0, "max": 0.0, "std": 0.0}
     array = np.asarray(values, dtype=np.float64)
+    finite_mask = np.isfinite(array)
+    if not np.any(finite_mask):
+        val = float(array[0])
+        return {"mean": val, "min": val, "max": val, "std": 0.0}
+    mean_val = float(np.mean(array[finite_mask])) if not np.all(finite_mask) else float(np.mean(array))
+    min_val = float(np.min(array))
+    max_val = float(np.max(array))
+    std_val = float(np.std(array[finite_mask]))
     return {
-        "mean": round(float(np.mean(array)), 6),
-        "min": round(float(np.min(array)), 6),
-        "max": round(float(np.max(array)), 6),
-        "std": round(float(np.std(array)), 6),
+        "mean": round(mean_val, 6) if np.isfinite(mean_val) else mean_val,
+        "min": round(min_val, 6) if np.isfinite(min_val) else min_val,
+        "max": round(max_val, 6) if np.isfinite(max_val) else max_val,
+        "std": round(std_val, 6),
     }
 
 
@@ -93,7 +101,9 @@ def remove_watermark_frame(color_frame, watermark_gray, configuration):
         details = list(coefficients[1])
         details[{"LH": 0, "HL": 1, "HH": 2}[configuration["subband"]]] = restored_subband
         coefficients[1] = tuple(details)
-    restored_y = np.clip(pywt.waverec2(coefficients, configuration["wavelet"]), 0, 255).astype(np.uint8)
+    restored_y = pywt.waverec2(coefficients, configuration["wavelet"])
+    restored_y = restored_y[:y_channel.shape[0], :y_channel.shape[1]]
+    restored_y = np.clip(restored_y, 0, 255).astype(np.uint8)
     return cv2.cvtColor(cv2.merge((restored_y, cr, cb)), cv2.COLOR_YCrCb2BGR)
 
 

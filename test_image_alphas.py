@@ -45,7 +45,7 @@ def main():
         )
 
         for alpha in ALPHA_VALUES:
-            watermarked_image, _, _, _, _ = embed_watermark_frame(
+            watermarked_image, *_ = embed_watermark_frame(
                 image_sample,
                 watermark,
                 alpha=alpha,
@@ -63,11 +63,12 @@ def main():
             print(f"Saved {watermark_name}, alpha={alpha}: {output_path}")
 
     results_path = os.path.join(OUTPUT_DIR, "alpha_sweep_results.csv")
-    with open(results_path, "w", newline="", encoding="utf-8") as results_file:
-        writer = csv.DictWriter(results_file, fieldnames=rows[0].keys())
-        writer.writeheader()
-        writer.writerows(rows)
-    print(f"Saved metrics: {results_path}")
+    if rows:
+        with open(results_path, "w", newline="", encoding="utf-8") as results_file:
+            writer = csv.DictWriter(results_file, fieldnames=rows[0].keys())
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"Saved metrics: {results_path}")
 
 
 if __name__ == "__main__":
