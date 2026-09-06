@@ -93,7 +93,9 @@ def remove_watermark_frame(color_frame, watermark_gray, configuration):
         details = list(coefficients[1])
         details[{"LH": 0, "HL": 1, "HH": 2}[configuration["subband"]]] = restored_subband
         coefficients[1] = tuple(details)
-    restored_y = np.clip(pywt.waverec2(coefficients, configuration["wavelet"]), 0, 255).astype(np.uint8)
+    restored_y = pywt.waverec2(coefficients, configuration["wavelet"])
+    restored_y = restored_y[:y_channel.shape[0], :y_channel.shape[1]]
+    restored_y = np.clip(restored_y, 0, 255).astype(np.uint8)
     return cv2.cvtColor(cv2.merge((restored_y, cr, cb)), cv2.COLOR_YCrCb2BGR)
 
 

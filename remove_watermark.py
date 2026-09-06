@@ -39,6 +39,7 @@ def remove_watermark_frame(
         (restored_subband, (detail_a, detail_b, detail_c)),
         wavelet,
     )
+    restored_y = restored_y[:y_channel.shape[0], :y_channel.shape[1]]
     restored_y = np.clip(restored_y, 0, 255).astype(np.uint8)
     restored_ycrcb = cv2.merge((restored_y, cr, cb))
     return cv2.cvtColor(restored_ycrcb, cv2.COLOR_YCrCb2BGR)

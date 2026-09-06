@@ -77,6 +77,7 @@ def embed_watermark_frame(
 
     # Inverse DWT to get the modified Y channel.
     y_mod = pywt.waverec2(coefficients, wavelet)
+    y_mod = y_mod[:y_channel.shape[0], :y_channel.shape[1]]
     y_mod = np.clip(y_mod, 0, 255).astype(np.uint8)
 
     # Merge back and convert to BGR
