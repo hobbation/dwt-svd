@@ -36,12 +36,12 @@ def extract_watermark(original_image, watermarked_image, watermark, alpha, wavel
     original_singular_values = np.linalg.svd(original_subband, compute_uv=False)
     watermarked_singular_values = np.linalg.svd(watermarked_subband, compute_uv=False)
     watermark_left, _, watermark_right = np.linalg.svd(watermark_resized, full_matrices=False)
-    rank = min(len(original_singular_values), len(watermarked_singular_values), len(watermark_left[0]))
+    rank = min(len(original_singular_values), len(watermarked_singular_values), watermark_left.shape[1])
     recovered_values = (watermarked_singular_values[:rank] - original_singular_values[:rank]) / alpha
     recovered = watermark_left[:, :rank] @ np.diag(recovered_values) @ watermark_right[:rank, :]
     recovered_range = recovered.max() - recovered.min()
     if recovered_range == 0:
-        return np.zeros_like(watermark)
+        return np.zeros((original_subband.shape[0], original_subband.shape[1]), dtype=np.uint8)
     recovered = 255 * (recovered - recovered.min()) / recovered_range
     return np.clip(recovered, 0, 255).astype(np.uint8)
 

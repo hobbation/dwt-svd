@@ -20,9 +20,13 @@ SVD_RANK = 128
 
 
 def mux_original_audio(video_only_path, source_path, output_path):
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        shutil.copy2(video_only_path, output_path)
+        return False
     subprocess.run(
         [
-            "ffmpeg",
+            ffmpeg,
             "-hide_banner",
             "-loglevel",
             "error",
@@ -44,6 +48,7 @@ def mux_original_audio(video_only_path, source_path, output_path):
         ],
         check=True,
     )
+    return True
 
 
 def mean_squared_error(first_image, second_image):

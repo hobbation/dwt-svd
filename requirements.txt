@@ -1,0 +1,4 @@
+﻿numpy>=2.0.0
+opencv-python>=4.8.0
+PyWavelets>=1.5.0
+pytest>=8.0.0
