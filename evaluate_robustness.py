@@ -89,7 +89,13 @@ def main():
 
     rows = []
     for configuration_name in ("golden_balance", "robustness_focus", "deep_level_alternative"):
-        rows.extend(evaluate_configuration(os.path.join(args.stage2_root, configuration_name), watermark, args.output))
+        config_path = os.path.join(args.stage2_root, configuration_name)
+        if not os.path.exists(config_path):
+            continue
+        rows.extend(evaluate_configuration(config_path, watermark, args.output))
+
+    if not rows:
+        raise SystemExit(f"No valid Stage 2 configurations found in {args.stage2_root}")
 
     summary_path = os.path.join(args.output, "robustness_results.csv")
     os.makedirs(args.output, exist_ok=True)

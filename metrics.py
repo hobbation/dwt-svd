@@ -9,6 +9,8 @@ def _validate_pair(first_image, second_image):
         raise ValueError(
             f"Images must have the same shape, got {first_image.shape} and {second_image.shape}"
         )
+    if first_image.size == 0:
+        raise ValueError("Images must not be empty")
 
 
 def calculate_psnr(first_image, second_image):

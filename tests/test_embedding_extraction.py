@@ -1,4 +1,4 @@
-﻿import cv2
+import cv2
 import numpy as np
 import pytest
 from metrics import calculate_nc, calculate_psnr, calculate_ssim
@@ -99,3 +99,15 @@ class TestEmbeddingAndExtraction:
             host, host, wm, alpha=0.05, wavelet="haar", level=1, subband="LL"
         )
         assert np.all(extracted == 0)
+
+    def test_grayscale_host_and_color_watermark_handling(self):
+        gray_host = np.random.randint(30, 220, (120, 160), dtype=np.uint8)
+        color_wm = np.random.randint(0, 256, (32, 32, 3), dtype=np.uint8)
+        watermarked, *_ = embed_watermark_frame(
+            gray_host, color_wm, alpha=0.05, wavelet="db2", level=1, subband="LL"
+        )
+        assert watermarked.shape == (120, 160, 3)
+        extracted = extract_watermark(
+            gray_host, watermarked, color_wm, alpha=0.05, wavelet="db2", level=1, subband="LL"
+        )
+        assert extracted.shape[0] > 0 and extracted.shape[1] > 0

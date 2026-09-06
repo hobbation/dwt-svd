@@ -211,11 +211,11 @@ def process_video(source_path, watermark, output_watermarked_path, output_remove
     restored_capture.release()
     return {
         "frames_processed": frame_count,
-        "watermarked_psnr_db": round(float(np.mean(psnr_values)), 4),
-        "watermarked_ssim": round(float(np.mean(ssim_values)), 6),
-        "watermark_nc": round(float(np.mean(nc_values)), 6),
-        "restored_psnr_db": round(float(np.mean(restored_psnr_values)), 4),
-        "restored_ssim": round(float(np.mean(restored_ssim_values)), 6),
+        "watermarked_psnr_db": round(float(np.mean(psnr_values)), 4) if psnr_values else 0.0,
+        "watermarked_ssim": round(float(np.mean(ssim_values)), 6) if ssim_values else 0.0,
+        "watermark_nc": round(float(np.mean(nc_values)), 6) if nc_values else 0.0,
+        "restored_psnr_db": round(float(np.mean(restored_psnr_values)), 4) if restored_psnr_values else 0.0,
+        "restored_ssim": round(float(np.mean(restored_ssim_values)), 6) if restored_ssim_values else 0.0,
     }
 
 

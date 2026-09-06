@@ -1,4 +1,4 @@
-﻿import math
+import math
 import numpy as np
 import pytest
 from metrics import calculate_nc, calculate_psnr, calculate_ssim
@@ -60,3 +60,8 @@ class TestMetrics:
         b = np.ones((10, 12))
         with pytest.raises(ValueError, match="same shape"):
             calculate_nc(a, b)
+
+    def test_empty_images_raise(self):
+        empty = np.array([], dtype=np.uint8).reshape((0, 0))
+        with pytest.raises(ValueError, match="must not be empty"):
+            calculate_psnr(empty, empty)

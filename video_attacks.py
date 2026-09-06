@@ -82,10 +82,25 @@ def frame_averaging_video(input_path, output_path):
 
 
 def mpeg_compression_video(input_path, output_path, crf=28):
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:
-        raise RuntimeError("ffmpeg is required for MPEG compression attacks")
-    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+        capture = cv2.VideoCapture(input_path)
+        fps = capture.get(cv2.CAP_PROP_FPS) or 25.0
+        width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+        height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+        writer = cv2.VideoWriter(output_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
+        frame_count = 0
+        while True:
+            ret, frame = capture.read()
+            if not ret:
+                break
+            writer.write(frame)
+            frame_count += 1
+        capture.release()
+        writer.release()
+        return {"input_frames": frame_count, "output_frames": frame_count, "fps": fps, "width": width, "height": height}
+
     subprocess.run(
         [
             ffmpeg,

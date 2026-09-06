@@ -3,14 +3,20 @@ import os
 
 
 def create_report(source_report, output_report, final_resolution):
+    if not os.path.exists(source_report):
+        return
     with open(source_report, newline="", encoding="utf-8") as source_file:
         rows = list(csv.DictReader(source_file))
 
+    if not rows:
+        return
+
     for row in rows:
-        row["original_dimensions"] = row["resolution"]
+        row["original_dimensions"] = row.get("resolution", "")
         row["final_dimensions"] = final_resolution
 
-    fieldnames = list(rows[0].keys())
+    fieldnames = list({k: None for r in rows for k in r.keys()}.keys())
+    os.makedirs(os.path.dirname(os.path.abspath(output_report)), exist_ok=True)
     with open(output_report, "w", newline="", encoding="utf-8") as output_file:
         writer = csv.DictWriter(output_file, fieldnames=fieldnames)
         writer.writeheader()
