@@ -153,6 +153,8 @@ def evaluate_configuration(configuration_dir, watermark, output_root):
 
 def write_rows(path, rows):
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if not rows:
+        return
     with open(path, "w", newline="", encoding="utf-8") as report_file:
         writer = csv.DictWriter(report_file, fieldnames=rows[0].keys())
         writer.writeheader()

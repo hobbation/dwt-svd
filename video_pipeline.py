@@ -46,11 +46,19 @@ def metric_summary(values):
     if not values:
         return {"mean": 0.0, "min": 0.0, "max": 0.0, "std": 0.0}
     array = np.asarray(values, dtype=np.float64)
+    finite_mask = np.isfinite(array)
+    if not np.any(finite_mask):
+        val = float(array[0])
+        return {"mean": val, "min": val, "max": val, "std": 0.0}
+    mean_val = float(np.mean(array[finite_mask])) if not np.all(finite_mask) else float(np.mean(array))
+    min_val = float(np.min(array))
+    max_val = float(np.max(array))
+    std_val = float(np.std(array[finite_mask]))
     return {
-        "mean": round(float(np.mean(array)), 6),
-        "min": round(float(np.min(array)), 6),
-        "max": round(float(np.max(array)), 6),
-        "std": round(float(np.std(array)), 6),
+        "mean": round(mean_val, 6) if np.isfinite(mean_val) else mean_val,
+        "min": round(min_val, 6) if np.isfinite(min_val) else min_val,
+        "max": round(max_val, 6) if np.isfinite(max_val) else max_val,
+        "std": round(std_val, 6),
     }
 
 

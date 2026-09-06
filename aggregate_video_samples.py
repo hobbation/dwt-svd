@@ -27,12 +27,14 @@ def main():
     os.makedirs(output_root, exist_ok=True)
     baseline_path = os.path.join(output_root, "all_video_stage2_baselines.csv")
     attack_path = os.path.join(output_root, "all_video_attack_results.csv")
+    baseline_fields = list({k: None for r in baseline_rows for k in r.keys()}.keys())
+    attack_fields = list({k: None for r in attack_rows for k in r.keys()}.keys())
     with open(baseline_path, "w", newline="", encoding="utf-8") as baseline_file:
-        writer = csv.DictWriter(baseline_file, fieldnames=baseline_rows[0].keys())
+        writer = csv.DictWriter(baseline_file, fieldnames=baseline_fields)
         writer.writeheader()
         writer.writerows(baseline_rows)
     with open(attack_path, "w", newline="", encoding="utf-8") as attack_file:
-        writer = csv.DictWriter(attack_file, fieldnames=attack_rows[0].keys())
+        writer = csv.DictWriter(attack_file, fieldnames=attack_fields)
         writer.writeheader()
         writer.writerows(attack_rows)
     print(f"Baseline rows: {len(baseline_rows)}")

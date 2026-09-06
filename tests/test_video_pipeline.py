@@ -1,4 +1,4 @@
-﻿import os
+import os
 import cv2
 import numpy as np
 import pytest
@@ -50,6 +50,15 @@ class TestVideoPipeline:
         assert multi_res["min"] == 10.0
         assert multi_res["max"] == 30.0
         assert round(multi_res["std"], 3) == 8.165
+
+        # Test all inf and mixed inf values
+        all_inf = metric_summary([float("inf"), float("inf")])
+        assert all_inf["mean"] == float("inf")
+        assert all_inf["std"] == 0.0
+
+        mixed_inf = metric_summary([30.0, float("inf")])
+        assert mixed_inf["mean"] == 30.0
+        assert mixed_inf["std"] == 0.0
 
     def test_source_index_for_attack_frame_dropping(self):
         # Non-dropping attack

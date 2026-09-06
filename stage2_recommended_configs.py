@@ -83,10 +83,14 @@ def process_configuration(image, watermark, configuration, output_root):
 
 
 def main():
+    default_image = os.path.join(os.path.dirname(__file__), "eabc51c8a7c1ac63c554d2e37d60edc7.jpg")
+    if not os.path.exists(default_image):
+        default_image = os.path.join(os.path.dirname(__file__), "sample", "sample.jpg")
+
     parser = argparse.ArgumentParser(description="Run the three recommended Stage 2 image configurations.")
-    parser.add_argument("--image", default="eabc51c8a7c1ac63c554d2e37d60edc7.jpg")
-    parser.add_argument("--watermark", default=os.path.join("sample", "watermark.png"))
-    parser.add_argument("--output", default=os.path.join("media", "stage2_recommended_configs"))
+    parser.add_argument("--image", default=default_image)
+    parser.add_argument("--watermark", default=os.path.join(os.path.dirname(__file__), "sample", "watermark.png"))
+    parser.add_argument("--output", default=os.path.join(os.path.dirname(__file__), "media", "stage2_recommended_configs"))
     parser.add_argument("--width", type=int, default=DEFAULT_SIZE[0])
     parser.add_argument("--height", type=int, default=DEFAULT_SIZE[1])
     args = parser.parse_args()

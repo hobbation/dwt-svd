@@ -52,6 +52,12 @@ def evaluate_attack(source_path, watermarked_path, watermark, output_path, attac
             (attacked_frame.shape[1], attacked_frame.shape[0]),
             interpolation=cv2.INTER_AREA,
         )
+        if baseline_frame.shape[:2] != attacked_frame.shape[:2]:
+            baseline_frame = cv2.resize(
+                baseline_frame,
+                (attacked_frame.shape[1], attacked_frame.shape[0]),
+                interpolation=cv2.INTER_AREA,
+            )
         if attacked_index % metric_stride == 0:
             extracted = extract_watermark(
                 original_frame,

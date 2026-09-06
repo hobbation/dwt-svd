@@ -4,20 +4,17 @@ import cv2
 import numpy as np
 import pywt
 
+from metrics import calculate_nc, calculate_psnr
+
+
 # Helper functions
 def psnr(img1, img2):
-    mse = np.mean((img1.astype(np.float64) - img2.astype(np.float64)) ** 2)
-    if mse == 0:
-        return float('inf')
-    PIXEL_MAX = 255.0
-    return 10 * math.log10((PIXEL_MAX ** 2) / mse)
+    return calculate_psnr(img1, img2)
+
 
 def normalized_correlation(w1, w2):
-    a = w1.flatten().astype(np.float64)
-    b = w2.flatten().astype(np.float64)
-    if np.all(a == 0) or np.all(b == 0):
-        return 0.0
-    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+    return calculate_nc(w1, w2)
+
 
 def randomized_svd(matrix, rank=128, seed=0):
     rank = min(rank, matrix.shape[0], matrix.shape[1])
@@ -38,6 +35,13 @@ def embed_watermark_frame(
     level=1,
     subband='LL',
 ):
+    if subband not in ('LL', 'LH', 'HL', 'HH'):
+        raise ValueError("subband must be one of: LL, LH, HL, HH")
+    if len(color_frame.shape) == 2:
+        color_frame = cv2.cvtColor(color_frame, cv2.COLOR_GRAY2BGR)
+    if len(watermark_gray.shape) == 3:
+        watermark_gray = cv2.cvtColor(watermark_gray, cv2.COLOR_BGR2GRAY)
+
     # Convert to YCrCb and extract Y channel
     ycrcb = cv2.cvtColor(color_frame, cv2.COLOR_BGR2YCrCb)
     y_channel, cr, cb = cv2.split(ycrcb)
@@ -47,10 +51,8 @@ def embed_watermark_frame(
     approximation, detail_coefficients = coefficients[0], coefficients[1:]
     if subband == 'LL':
         sub = approximation
-    elif subband in ('LH', 'HL', 'HH'):
-        sub = detail_coefficients[0][{'LH': 0, 'HL': 1, 'HH': 2}[subband]]
     else:
-        raise ValueError("subband must be one of: LL, LH, HL, HH")
+        sub = detail_coefficients[0][{'LH': 0, 'HL': 1, 'HH': 2}[subband]]
 
     # Ensure watermark matches subband size
     wm_resized = cv2.resize(watermark_gray, (sub.shape[1], sub.shape[0]), interpolation=cv2.INTER_LINEAR)

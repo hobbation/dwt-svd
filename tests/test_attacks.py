@@ -1,4 +1,4 @@
-﻿import cv2
+import cv2
 import numpy as np
 import pytest
 from attacks import (
@@ -104,3 +104,20 @@ class TestAttacks:
         nc = calculate_nc(wm_comp, extracted)
         # Watermark should survive with positive correlation under attack
         assert nc > 0.70
+
+    def test_invalid_crop_fraction_raises(self):
+        img = np.zeros((100, 100, 3), dtype=np.uint8)
+        with pytest.raises(ValueError, match="crop_fraction must be in"):
+            cropping(img, crop_fraction=1.5)
+        with pytest.raises(ValueError, match="crop_fraction must be in"):
+            cropping(img, crop_fraction=-0.1)
+
+    def test_invalid_scale_raises(self):
+        img = np.zeros((100, 100, 3), dtype=np.uint8)
+        with pytest.raises(ValueError, match="scale must be positive"):
+            scaling_resizing(img, scale=0)
+
+    def test_jpeg_compression_grayscale_preserves_channels(self):
+        gray = np.random.randint(0, 256, (100, 100), dtype=np.uint8)
+        compressed = jpeg_compression(gray, quality=50)
+        assert compressed.shape == (100, 100)

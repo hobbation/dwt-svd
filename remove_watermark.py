@@ -13,21 +13,33 @@ def remove_watermark_frame(
     alpha=0.05,
     wavelet="haar",
     svd_rank=128,
+    level=1,
+    subband="LL",
 ):
     """Remove a watermark embedded by run_video_watermark.py."""
+    if subband not in ("LL", "LH", "HL", "HH"):
+        raise ValueError("subband must be one of: LL, LH, HL, HH")
+    if len(color_frame.shape) == 2:
+        color_frame = cv2.cvtColor(color_frame, cv2.COLOR_GRAY2BGR)
+    if len(watermark_gray.shape) == 3:
+        watermark_gray = cv2.cvtColor(watermark_gray, cv2.COLOR_BGR2GRAY)
+
     ycrcb = cv2.cvtColor(color_frame, cv2.COLOR_BGR2YCrCb)
     y_channel, cr, cb = cv2.split(ycrcb)
-    LL, detail_coefficients = pywt.dwt2(y_channel, wavelet)
-    detail_a, detail_b, detail_c = detail_coefficients
-    subband = LL
+    coefficients = pywt.wavedec2(y_channel.astype(np.float64), wavelet, level=level)
+    if subband == "LL":
+        sub = coefficients[0]
+    else:
+        sub = coefficients[1][{"LH": 0, "HL": 1, "HH": 2}[subband]]
+
     watermark_resized = cv2.resize(
         watermark_gray,
-        (subband.shape[1], subband.shape[0]),
+        (sub.shape[1], sub.shape[0]),
         interpolation=cv2.INTER_LINEAR,
     )
 
-    rank = min(svd_rank, subband.shape[0], subband.shape[1], watermark_resized.shape[0], watermark_resized.shape[1])
-    U_sub, singular_values, Vt_sub = randomized_svd(subband, rank=rank)
+    rank = min(svd_rank, sub.shape[0], sub.shape[1], watermark_resized.shape[0], watermark_resized.shape[1])
+    U_sub, singular_values, Vt_sub = randomized_svd(sub, rank=rank)
     _, watermark_singular_values, _ = randomized_svd(
         watermark_resized.astype(np.float64),
         rank=rank,
@@ -35,10 +47,14 @@ def remove_watermark_frame(
     restored_singular_values = singular_values - alpha * watermark_singular_values
 
     restored_subband = U_sub @ np.diag(restored_singular_values) @ Vt_sub
-    restored_y = pywt.idwt2(
-        (restored_subband, (detail_a, detail_b, detail_c)),
-        wavelet,
-    )
+    if subband == "LL":
+        coefficients[0] = restored_subband
+    else:
+        details = list(coefficients[1])
+        details[{"LH": 0, "HL": 1, "HH": 2}[subband]] = restored_subband
+        coefficients[1] = tuple(details)
+
+    restored_y = pywt.waverec2(coefficients, wavelet)
     restored_y = restored_y[:y_channel.shape[0], :y_channel.shape[1]]
     restored_y = np.clip(restored_y, 0, 255).astype(np.uint8)
     restored_ycrcb = cv2.merge((restored_y, cr, cb))

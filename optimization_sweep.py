@@ -18,6 +18,19 @@ SUBBANDS = ("LL", "LH", "HL", "HH")
 
 
 def extract_watermark(original_image, watermarked_image, watermark, alpha, wavelet, level, subband):
+    if subband not in ("LL", "LH", "HL", "HH"):
+        raise ValueError(f"subband must be one of: LL, LH, HL, HH; got {subband}")
+    if len(original_image.shape) == 2:
+        original_image = cv2.cvtColor(original_image, cv2.COLOR_GRAY2BGR)
+    if len(watermarked_image.shape) == 2:
+        watermarked_image = cv2.cvtColor(watermarked_image, cv2.COLOR_GRAY2BGR)
+    if original_image.shape != watermarked_image.shape:
+        watermarked_image = cv2.resize(
+            watermarked_image, (original_image.shape[1], original_image.shape[0])
+        )
+    if len(watermark.shape) == 3:
+        watermark = cv2.cvtColor(watermark, cv2.COLOR_BGR2GRAY)
+
     original_y = cv2.cvtColor(original_image, cv2.COLOR_BGR2YCrCb)[:, :, 0]
     watermarked_y = cv2.cvtColor(watermarked_image, cv2.COLOR_BGR2YCrCb)[:, :, 0]
     original_coefficients = pywt.wavedec2(original_y.astype(np.float64), wavelet, level=level)
