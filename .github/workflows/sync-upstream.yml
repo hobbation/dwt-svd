@@ -1,0 +1,42 @@
+﻿name: Sync Upstream Changes
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # Runs daily at 00:00 UTC
+  workflow_dispatch: # Allows manual one-click trigger anytime from Actions tab
+
+jobs:
+  sync:
+    name: Sync with hobbation/dwt-svd
+    runs-on: ubuntu-latest
+    if: github.repository == 'shre8ya/dwt-svd'
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Add Upstream and Fetch
+        run: |
+          git remote add upstream https://github.com/hobbation/dwt-svd.git
+          git fetch upstream main
+
+      - name: Merge Upstream Changes
+        run: |
+          git checkout main
+          if git merge upstream/main --no-edit; then
+            echo "Merged upstream changes successfully."
+            git push origin main
+          else
+            echo "No changes or merge conflict detected. Aborting cleanly."
+            git merge --abort || true
+          fi
