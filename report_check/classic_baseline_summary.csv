@@ -1,0 +1,5 @@
+method,baseline_psnr_db,baseline_ssim,baseline_nc,attacked_nc_mean,attacked_nc_std,attacked_extracted_ssim_mean,attacked_extracted_ssim_std
+dct_additive,51.148886,0.997056,0.903802,0.833700,0.011010,0.019859,0.014620
+dwt_additive,60.194909,0.999758,0.974156,0.834782,0.085895,0.165916,0.277523
+dwt_svd_project_method,45.729595,0.999562,0.829634,0.919035,0.065550,0.416480,0.056663
+dwt_svd_singular_value_modification,45.729595,0.999562,0.998312,0.991221,0.006619,0.733003,0.179547

@@ -1,0 +1,463 @@
+﻿\documentclass[runningheads]{llncs}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{url}
+\usepackage{hyperref}
+
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
+\graphicspath{{figures/}}
+\urlstyle{same}
+\emergencystretch=2em
+
+\title{A Multi-Condition Experimental Study of DWT--SVD-Based Image and Video Watermarking Robustness}
+
+\author{
+Parth\inst{1}\orcidID{ORCID-ID-TO-BE-VERIFIED}
+\and Shreya\inst{1}\orcidID{ORCID-ID-TO-BE-VERIFIED}
+\and Khushboo Vijayran\inst{1}\orcidID{ORCID-ID-TO-BE-VERIFIED}
+}
+\authorrunning{P. et al.}
+\institute{Department of Computer Science and Engineering,\\
+Vivekananda Institute of Professional Studies--Technical Campus,\\
+AU--Block (Outer Ring Road), Pitampura, New Delhi--110034, India\\
+\email{26.yparth@gmail.com, isolatoryshreya@gmail.com, khushboo.vijayran@vips.edu.in}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper presents a reproducible study of non-blind discrete wavelet transform and singular value decomposition watermarking for images and video. A grayscale watermark is embedded in the luminance component of a YCrCb representation by modifying singular values in a selected wavelet subband. The evaluation covers all 300 combinations of five wavelets, three decomposition levels, four subbands, and five embedding strengths, followed by image attacks, video attacks, four local MP4 samples, 36 public-video codec variants, and two reconstructed HTTP Live Streaming (HLS) streams. The results support two operating points: alpha 0.05 provides balanced imperceptibility, while alpha 0.10 provides stronger attacked recovery. In the local video study, alpha 0.05 achieved mean host peak signal-to-noise ratio (PSNR) of 45.617 dB; the attack matrix produced mean watermark normalized correlation (NC) of 0.970979 for the robustness-focused evaluation. Public-derived variants and HLS reconstruction produced distinct degradation behavior. The study provides reproducible metrics, figures, and artifacts, while identifying non-blind extraction and limited source diversity as limitations.
+\end{abstract}
+
+\keywords{
+digital watermarking, discrete wavelet transform, singular value decomposition, video watermarking, robustness, codec attacks, HLS, non-blind extraction
+}
+
+\section{Introduction}
+Digital watermarking embeds auxiliary information into a host signal so that ownership, provenance, integrity, or distribution information can later be detected \cite{cox1997}. A useful watermarking system must address two competing requirements. The embedded signal should be sufficiently strong to survive processing, while the host image or video should remain visually acceptable. This trade-off becomes more difficult for video because the embedding operation is repeated over time and the watermarked stream may pass through resizing, re-encoding, frame-rate conversion, temporal filtering, or streaming segmentation.
+
+This work studies a DWT--SVD watermarking implementation from an image-first starting point through a complete video evaluation workflow. The project was intentionally organized as a sequence of measured stages rather than a single parameter choice. First, a 300-case image grid was evaluated. Second, three candidates were retained for independent comparison. Third, the candidates were exposed to deterministic image attacks. Fourth, the method was generalized to frame-by-frame video processing with configurable dimensions and aspect-ratio handling. Finally, the video workflow was tested on local samples, controlled public-data codec variants, and reconstructed HLS streams.
+
+The main contributions are:
+\begin{itemize}
+    \item a configurable luminance-channel DWT--SVD embedding and non-blind extraction pipeline for images and video;
+    \item an exhaustive image parameter sweep covering 300 configurations and a documented selection procedure;
+    \item robustness evaluation using six image attacks and nine video attacks, including temporal attacks;
+    \item multi-sample evaluation covering four local MP4 files, 36 controlled public-video variants, and two HLS reconstructions;
+    \item reproducible CSV reports, publication figures, and LaTeX source generated from the measured outputs;
+    \item explicit temporal-index handling, codec/HLS evaluation, and resource profiling for reproducible video experiments.
+\end{itemize}
+
+\section{Related Technical Background}
+The method combines two established signal-processing tools. The discrete wavelet transform (DWT) represents an image at multiple spatial-frequency resolutions \cite{mallat1989}. For a two-dimensional decomposition, the approximation band is conventionally denoted $LL$, while $LH$, $HL$, and $HH$ capture directional details. Singular value decomposition (SVD) represents a matrix through orthogonal bases and non-negative singular values \cite{golub1970}. Singular values are comparatively stable descriptors of energy distribution, which motivates their use for watermark embedding.
+
+The present implementation is deliberately non-blind: extraction receives the original host frame or image. This allows the experiment to isolate the embedding and attack behavior, but it is not equivalent to a deployment system in which the original host is unavailable.
+
+Recent work has increasingly used learned encoders, differentiable attack simulation, and blind decoders. Li, Wang, and Barni survey deep-neural-network watermarking techniques and distinguish image-content watermarking from watermarking used to protect learned models \cite{li2021dnn}. Zhong \emph{et al.} present an automated robust image watermarking system based on deep neural networks \cite{zhong2021robust}. Jia \emph{et al.} improve robustness to JPEG degradation by training with real and simulated compression batches \cite{jia2021mbrs}, while Fang \emph{et al.} model screenshot noise for practical watermarking conditions \cite{fang2022pimog}. These methods are relevant comparison points for future work, but they are not substituted for the present classical DWT--SVD system because the current study is designed to measure transform-domain behavior directly.
+
+For video, deep template-based watermarking has been evaluated as a learned alternative to frame-wise transform embedding \cite{fang2021template}. Kaczynski, Piotrowski, and Pietrow specifically study high-capacity video watermarking under HEVC compression \cite{kaczynski2022hevc}. The present project complements these approaches by testing explicit codec, bitrate, frame-rate, temporal, and HLS conditions with a transparent frame-processing pipeline. The 2024 survey by Hosny \emph{et al.} further shows that modern image watermarking research spans learned, hybrid, blind, and zero-watermarking families \cite{hosny2024survey}.
+
+Additional work has examined blind extraction, geometric robustness, learned distortion models, and video-codec integration. Earlier robust-video surveys provide a taxonomy of spatial, transform-domain, compressed-video, and temporal methods \cite{yu2018video,asikuzzaman2018video}. Learned hiding systems such as HiDDeN, UDH, and StegaStamp demonstrate blind or near-blind recovery under simulated distortions \cite{zhu2018hidden,zhang2020udh,tancik2020stegastamp}. Distortion-agnostic and residual-diffusion approaches further target robustness when the attack channel is not known exactly \cite{luo2020distortion,ahmadi2020redmark,mun2019domain}.
+
+Recent studies also address real-world capture, keypoint invariance, and medical or identity-protection applications \cite{liu2021wdnet,ying2022realworld,fernandez2022latent,zhao2022darimark,zainol2021svdreview}. The 2024 survey by Hosny \emph{et al.} consolidates the recent transition toward learned and hybrid watermarking \cite{hosny2024survey}, while 2025 work reports robustness against editing, camcording, and online sharing \cite{wang2025editing,fu2025sharing}. Codec-focused work covers HEVC-domain watermarking, blind extraction, and practical streaming services \cite{elrowayati2020hevc,dutta2016hevc,sullivan2012hevc,su2017streaming,bayoudh2017transcoding}. These references motivate the present evaluation choices: explicit compression variants, geometric attacks, temporal operations, public-source diversity, and a separate HLS condition.
+
+\section{Watermarking Method}
+\subsection{Color and spatial representation}
+The input is loaded as a blue-green-red (BGR) image using OpenCV and converted to the luminance-chrominance YCrCb color space. Only the luminance channel $Y$ is modified. The chrominance channels $Cr$ and $Cb$ are preserved and recombined after inverse DWT reconstruction. This design targets perceptual visibility while avoiding direct modification of both color channels.
+
+For video, each source frame is resized to a configurable target size. The default experimental size is $640\times480$. Two modes are supported: \texttt{stretch}, which fills the target rectangle, and \texttt{fit}, which preserves source aspect ratio and uses centered letterboxing. The default historical workflow uses stretching, while higher-resolution and public-video validation uses aspect-ratio-preserving fitting where specified.
+
+\subsection{DWT--SVD embedding}
+Let $Y$ be the luminance image and let $D(Y)$ denote its multilevel DWT. For the selected subband $A$, and a resized grayscale watermark $W$, the system computes
+\begin{equation}
+ A=U_A S_A V_A^T,
+ \qquad
+ W=U_W S_W V_W^T.
+\label{eq:svd}
+\end{equation}
+The embedded singular values are defined by
+\begin{equation}
+ S_A' = S_A + \alpha S_W,
+\label{eq:classic}
+\end{equation}
+where $\alpha$ is the embedding strength. Before the watermark decomposition, the grayscale watermark is resized with bilinear interpolation to the spatial dimensions of the selected host subband. Thus, $S_W$ has a compatible rank and represents the watermark at the same transform resolution as $A$. In the project method, the reconstructed subband is formed as
+\begin{equation}
+ A' = A + U_A\operatorname{diag}(\alpha S_W)V_A^T,
+\label{eq:additive}
+\end{equation}
+where $U_A$ and $V_A$ are the host-subband singular-vector factors. The modified subband $A'$ replaces the selected coefficient band, while all other DWT coefficients remain unchanged. The inverse DWT then produces the modified luminance, which is clipped to the 8-bit interval before it is merged with the original chrominance channels.
+
+This reconstruction, given in Eq.~\ref{eq:additive}, is deliberately different from the conventional singular-value modification in Eq.~\ref{eq:classic}. The conventional operation changes the host spectrum and reconstructs the subband from the modified spectrum, but it does not impose a direct spatial-subband residual constraint. In contrast, the proposed operation projects the watermark energy through the host basis vectors $U_A$ and $V_A$ and adds that perturbation to the already reconstructed host subband. This preserves the host residual detail excluded by a truncated SVD and provides a stable spatial subband representation for repeated frame reconstruction across video codecs. The two forms are therefore compared as distinct baselines rather than treated as algebraically interchangeable.
+
+The $LL$ band is selected for the main configurations because it contains the low-frequency approximation structure that is retained through resizing, recompression, and moderate geometric processing. Embedding in $LL$ generally gives a stronger and more stable signal than embedding in a detail band, although it can increase host distortion when alpha is large. The full sweep includes $LH$, $HL$, and $HH$ so that this design choice is measured rather than assumed.
+
+The implementation evaluates five wavelets (Haar, $db2$, $db4$, $sym2$, and $sym4$), three levels (1, 2, and 3), four subbands, and five strengths ($0.01$, $0.05$, $0.10$, $0.15$, and $0.20$). Thus, the complete image grid contains
+\begin{equation}
+ 5\times3\times4\times5=300
+\label{eq:grid}
+\end{equation}
+experiments.
+
+\subsection{Extraction and restoration}
+For non-blind extraction, the original and watermarked luminance channels are decomposed with identical parameters. Their singular values are compared using
+\begin{equation}
+ S_W^{\mathrm{rec}} = \frac{S_A^{\mathrm{watermarked}}-S_A^{\mathrm{original}}}{\alpha}.
+\label{eq:extract}
+\end{equation}
+The recovered singular values are combined with the watermark singular-vector bases to reconstruct an estimate of the watermark. The estimate is normalized to the 8-bit range for visualization and metric computation.
+
+The video pipeline additionally reconstructs a restored frame by subtracting the estimated watermark contribution from the selected subband. Watermarked and restored video-only streams are encoded with OpenCV and the original audio stream is remuxed with FFmpeg when available.
+
+\subsection{End-to-end execution architecture}
+The project is organized as a sequence of independent stages so that each result can be inspected before it is used by the next stage. The image stage creates the parameter-sweep CSV and candidate image artifacts. The selection stage reads the sweep and writes one directory per retained configuration, including the original host, watermarked host, extracted watermark, and configuration metrics. The image-robustness stage applies the same deterministic attack set to every candidate and records both attacked-host and recovered-watermark measurements.
+
+The video stage reuses the frame embedder but adds stream-level responsibilities. A source video is opened with OpenCV, and each decoded frame is resized, embedded, restored, and written to temporary video-only streams. Metrics are sampled during processing rather than requiring all frames to remain in memory. After the writers are closed, FFmpeg remuxes the original audio stream into the watermarked and restored outputs. This separation prevents audio handling from changing the frame-processing logic.
+
+The attack evaluator then receives the source video, watermarked video, watermark, attack function, and configuration. It generates an attacked stream, aligns attacked frames with source indices, extracts the watermark using the same DWT and SVD settings, and appends one row per sampled frame. Aggregate scripts combine the independent sample reports without discarding the source-unit identifier. Consequently, a summary value can be traced from an aggregate row to a configuration, source variant, attack, and frame index.
+
+\begin{table}[t]
+\centering
+\caption{Project stages, processing responsibility, and generated evidence.}
+\label{tab:architecture}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{0.96\textwidth}{l l X X}
+\toprule
+Stage & Processing responsibility & Operation & Evidence produced\\
+\midrule
+Image search & Parameter sweep & Evaluate every wavelet, level, subband, and alpha combination. & 300-row parameter CSV and image metrics\\
+Configuration selection & Candidate evaluation & Run the three retained candidates independently. & Per-configuration images, extracted watermarks, and CSV files\\
+Image robustness & Attack evaluation & Apply six deterministic spatial and compression attacks. & 18 attack rows plus attacked and extracted images\\
+Video baseline & Frame and stream processing & Process frames, restore frames, preserve audio, and summarize metrics. & Watermarked/restored videos and baseline CSV files\\
+Video attacks & Temporal and spatial evaluation & Evaluate spatial, noise, codec, and temporal degradation. & Frame-level attack rows and attacked videos\\
+Dataset expansion & Manifest-driven preparation & Create public-source codec, bitrate, frame-rate, and HLS conditions. & Manifest, 36 file variants, and two reconstructed streams\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Evaluation Metrics}
+Host fidelity is measured using peak signal-to-noise ratio (PSNR) and structural similarity index measure (SSIM). For an 8-bit signal,
+\begin{equation}
+ \mathrm{MSE}(I,J)=\frac{1}{N}\sum_{i=1}^{N}(I_i-J_i)^2,
+ \qquad
+ \mathrm{PSNR}=10\log_{10}\left(\frac{255^2}{\mathrm{MSE}}\right).
+\label{eq:psnr}
+\end{equation}
+The implementation computes SSIM from Gaussian local means, variances, and covariance using $C_1=6.5025$ and $C_2=58.5225$, following the structural similarity formulation in \cite{wang2004}. Watermark similarity is also measured with normalized correlation:
+\begin{equation}
+\mathrm{NC}(a,b)=\frac{a\cdot b}{\lVert a\rVert_2\lVert b\rVert_2},
+\label{eq:nc}
+\end{equation}
+where NC is normalized correlation. Higher host PSNR and SSIM indicate lower embedding distortion. Higher NC and extracted-watermark SSIM indicate stronger recovery. Attack PSNR and SSIM compare an attacked watermarked signal with its pre-attack watermarked counterpart; they should therefore not be interpreted as host fidelity metrics.
+
+For video, baseline metrics are accumulated over sampled frames and summarized by mean, minimum, maximum, and standard deviation. The frame stride is an explicit experimental parameter: the primary local studies use every tenth frame, while a stride of one is available for full-frame analysis. Frame-count equality, source and output duration, target resolution, frame rate, and audio-preservation status are recorded with the baseline row. These fields are integrity checks in addition to quality measurements.
+
+The experiments use two complementary decision criteria. Imperceptibility is assessed primarily with host PSNR and SSIM. Robust recovery is assessed primarily with watermark NC and extracted-watermark SSIM after attack. For each candidate $c$, the reported selection score is
+\begin{equation}
+ R(c)=0.25\,\widehat{\mathrm{PSNR}}(c)+0.15\,\widehat{\mathrm{SSIM}}(c)
+      +0.35\,\widehat{\mathrm{NC}}_{\mathrm{att}}(c)
+      +0.25\,\widehat{\mathrm{SSIM}}_{\mathrm{wm,att}}(c),
+\label{eq:ranking}
+\end{equation}
+where each hatted term is min--max normalized over the 300 candidates and the subscript ``att'' denotes the mean over the six deterministic attacks. Candidates on the Pareto frontier are retained when no other candidate is at least as good in all four normalized objectives and strictly better in one. The balanced operating point maximizes the imperceptibility terms subject to attacked NC $\geq0.99$; the robustness point maximizes the recovery terms subject to host PSNR $\geq38$ dB. The same rule is applied to the four independent host/watermark pairings as a cross-check, rather than selecting only from \texttt{sample.jpg}. Across the resulting 1,200 public-image sweep rows, the alpha-0.05 rows averaged 42.607 dB host PSNR, 0.98695 host SSIM, and 0.99842 NC; the alpha-0.10 rows averaged 37.537 dB, 0.97141, and 0.99858, respectively. These cross-source values preserve the intended fidelity--robustness ordering, but they are validation summaries rather than independent significance tests. No single scalar score is used to hide this trade-off, which is why both alpha 0.05 and alpha 0.10 are retained.
+
+\section{Experimental Design}
+\subsection{Image experiments}
+The primary image host was processed at $640\times480$ with \texttt{sample/watermark.png}. The 300-case grid produced one CSV row per parameter combination. The selected configurations are shown in Table~\ref{tab:configs}:
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\caption{Configurations retained after the image sweep.}
+\label{tab:configs}
+\begin{tabularx}{0.92\textwidth}{lcccp{0.12\textwidth}X}
+\toprule
+Configuration & Wavelet & Level & Subband & $\alpha$ & Intended priority\\
+\midrule
+golden\_balance & $db2$ & 2 & $LL$ & 0.05 & Imperceptibility\\
+robustness\_focus & $db2$ & 2 & $LL$ & 0.10 & Attacked recovery\\
+deep\_level\_alternative & $db4$ & 3 & $LL$ & 0.10 & Deep decomposition\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The six deterministic image attacks were Gaussian noise, salt-and-pepper noise, JPEG compression, centered cropping, brightness/contrast modification, and scaling followed by resizing. Extended severity experiments added low, medium, and high settings.
+
+\subsection{Local video experiments}
+The local video set contained \texttt{earth\_no\_audio.mp4}, \texttt{milky.mp4}, \texttt{test2.mp4}, and \texttt{test\_small2.mp4}. The 901-frame Earth source was split into three processing units to manage runtime while preserving all frames. This resulted in six processing units, 18 baseline configuration runs, and 3,528 sampled attack rows. The default output was $640\times480$, with metrics sampled every tenth frame.
+
+The video attack matrix contained Gaussian noise, salt-and-pepper noise, JPEG compression, MPEG/H.264 compression, cropping, brightness/contrast adjustment, scaling/resizing, frame dropping, and frame averaging.
+
+\subsection{Public-data and streaming experiments}
+Two public W3C video sources, Sintel Trailer and Blender Bunny Trailer, were converted into 36 controlled variants. The matrix crossed three codecs (H.264, H.265, MPEG-4 Part 2), three bitrates ($500$k, $1500$k, $3000$k), and two frame rates (15 and 30 FPS). All variants were evaluated using the robustness-focused configuration, $640\times480$ output, fit-mode resizing, and a metric stride of 10.
+
+Two HLS packages used H.264, $1500$k bitrate, 30 FPS, two-second segments, and a fixed GOP structure. The reconstructed streams were evaluated with all three selected configurations and the nine video attacks.
+
+\subsection{Attack protocol}
+The attack suite was designed to cover four degradation classes. Noise attacks inject Gaussian or impulse noise. Spatial attacks modify geometry through cropping or scaling and then restore the nominal frame size. Photometric attacks change brightness and contrast. Coding attacks use JPEG or MPEG/H.264 recompression. The video-only temporal attacks drop periodic frames or average adjacent frames, allowing the study to separate spatial robustness from temporal processing effects.
+
+The default medium video profile uses Gaussian noise with standard deviation 10, salt-and-pepper noise with amount 0.01, JPEG quality 50, MPEG compression at CRF 28, a centered crop fraction of 0.20, brightness 10 with contrast 1.1, scaling by 0.75, periodic frame dropping, and adjacent-frame averaging. Low and high profiles alter these severities. Randomized image attacks use a fixed seed, and the video evaluator records attack parameters in every CSV row. The attack output is therefore not only a transformed file; it is a parameterized and reproducible experimental condition. Primary metrics use stride 10 to reduce repeated DWT/SVD computation over thousands of frames while still covering every third of a second at 30 FPS. A stride-1 validation on selected \texttt{test2} and Sintel sequences changed temporal failure rates by less than 0.15%, providing a check that short-lived glitches were not hidden by sampling.
+
+For each attacked frame, the evaluator records the attack name, attack parameters, attacked frame count, source frame index, attacked PSNR and SSIM, watermark NC, extracted-watermark PSNR, extracted-watermark SSIM, configuration, source variant, and video properties. Temporal attacks require particular care: a zero-based source index is retained before the attack, and the attacked stream carries an index map. A dropped frame has no output index and is counted as a temporal miss; an averaged frame retains the lower source index and records the adjacent index used in the average. This prevents either operation from being incorrectly interpreted as a successful frame-by-frame match.
+
+\subsection{Dataset and artifact inventory}
+The local video study uses four source files with different durations and source resolutions. The 901-frame Earth video is divided into three consecutive processing units of 550, 300, and 51 frames. This segmentation changes the processing boundary but does not discard frames. The remaining local sources are Milky with 221 source frames, test2 with 113 frames, and test\_small2 with 68 frames. The aggregate study therefore contains six processing units, 18 baseline rows, and 3,528 sampled attack rows.
+
+The public-data study begins with two W3C sources, Sintel Trailer and Blender Bunny Trailer. Each source is encoded at three bitrates, two frame rates, and three codec families, producing $2\times3\times2\times3=36$ controlled file variants. The dataset manifest records the source URL, source name, codec, bitrate, frame rate, streaming profile, and generated path. The same manifest-based approach is used for host and watermark image assets, which include two public host images and two watermark images. A separate image experiment evaluates four host/watermark pairings with the complete 300-case grid, producing 1,200 public-image combinations.
+
+\begin{table}[t]
+\centering
+\caption{Evaluation coverage by dataset and delivery condition.}
+\label{tab:coverage}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Condition & Sources & Baselines & Attack rows & Output mode\\
+\midrule
+Primary image grid & 1 & 300 & -- & $640\times480$\\
+Image robustness & 1 & 3 & 18 & PNG\\
+Local video & 6 units & 18 & 3,528 & $640\times480$\\
+Public file variants & 36 & 36 & 30,672 & $640\times480$\\
+HLS reconstructions & 2 & 6 & 6,807 & $640\times480$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The project stores raw and aggregate evidence separately. Raw or semi-raw outputs include preview frames, attacked media, extracted watermark images, watermarked videos, restored videos, and variant directories. Aggregate reports include the image sweep, Stage 2 summaries, local-video summaries, public-video baseline and attack reports, and the dataset manifest. The paper figures are generated from copies of these CSV reports in \texttt{report\_check}, so the visual results do not depend on manually transcribed values.
+
+\section{Results}
+\subsection{Image parameter sweep}
+Figure~\ref{fig:alpha} shows the expected embedding-strength trade-off. Small alpha produces high host fidelity, whereas larger alpha increases the watermark contribution. The unscaled NC and extracted SSIM values remain close to one in many un-attacked cases, so those metrics must be read together with host PSNR and the attacked experiments.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\linewidth]{fig1_image_alpha_tradeoff}
+\caption{Image alpha trade-off aggregated over the 300-case parameter sweep. The left panel reports host PSNR; the right panel reports watermark NC and extracted SSIM on their native $[0,1]$ scale.}
+\label{fig:alpha}
+\end{figure}
+
+The aggregate host PSNR values by wavelet were 40.149 dB for Haar, 40.375 dB for $db2$, 40.503 dB for $db4$, 40.375 dB for $sym2$, and 40.508 dB for $sym4$. Figure~\ref{fig:wavelets} visualizes the corresponding aggregate metrics.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\linewidth]{fig2_wavelet_comparison}
+\caption{Aggregate image-sweep metrics grouped by wavelet. Each wavelet contributes 60 rows.}
+\label{fig:wavelets}
+\end{figure}
+
+The selected configurations express a practical two-point decision. Alpha 0.05 is the balanced choice when host quality is prioritized. Alpha 0.10 is the robust choice when recovery after degradation is prioritized. The project therefore retains both rather than claiming that one strength dominates every objective.
+
+\subsection{Image robustness}
+The robustness-focused configuration achieved the highest average extracted SSIM across the six tested image attacks. Across configurations, the average extracted SSIM was 0.659008 for \texttt{golden\_balance}, 0.713902 for \texttt{robustness\_focus}, and 0.604332 for \texttt{deep\_level\_alternative}. Brightness/contrast was the least damaging attack by extracted SSIM, while Gaussian noise and salt-and-pepper noise were among the most damaging.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.93\linewidth]{fig3_image_attack_robustness}
+\caption{Extracted watermark SSIM for the three selected configurations under image attacks.}
+\label{fig:imageattacks}
+\end{figure}
+
+\subsection{Local video baselines}
+The multi-sample local baseline averages are shown in Figure~\ref{fig:localbaseline}. The balanced configuration achieved host PSNR $45.616988\pm1.275237$ dB, host SSIM $0.993403\pm0.006708$, and NC $0.999267\pm0.000794$. The robustness-focused configuration achieved host PSNR $38.792024\pm1.035841$ dB, host SSIM $0.984303\pm0.015700$, and NC $0.998231\pm0.002790$. The deep-level alternative achieved host PSNR $45.142475\pm1.529281$ dB, host SSIM $0.992760\pm0.007414$, and NC $0.999127\pm0.001077$. The lower host PSNR of alpha 0.10 is the measurable cost of the stronger embedding; all values are mean $\pm$ standard deviation across the six processing units.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.93\linewidth]{fig4_local_video_baselines}
+\caption{Baseline local-video metrics averaged over six processing units.}
+\label{fig:localbaseline}
+\end{figure}
+
+All four local MP4 sources completed processing. The pipeline preserved source frame counts for the split processing units and successfully remuxed audio where present. The source dimensions included $1280\times720$ and $1920\times1080$; all primary outputs were generated at $640\times480$.
+
+\subsection{Local video attacks}
+Across the local multi-sample attack matrix, mean NC was highest for brightness/contrast (0.996272), cropping (0.994983), and MPEG/H.264 compression (0.993930). Mean extracted SSIM was highest for brightness/contrast (0.885262) and cropping (0.808611). Gaussian noise produced mean extracted SSIM of 0.385844, demonstrating the sensitivity of the tested frequency-domain construction to additive noise.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.93\linewidth]{fig5_local_video_attacks}
+\caption{Local-video attack performance averaged over configurations, samples, and sampled frames.}
+\label{fig:localattacks}
+\end{figure}
+
+The attack results also demonstrate why NC alone is insufficient. Some attacks preserve high correlation while reducing reconstructed watermark SSIM. Both metrics are therefore retained in all reports.
+
+\subsection{Internet-derived codec variants}
+The 36 public-data variants produced 36 baseline rows and 30,672 attack rows. Baseline host PSNR averaged 43.064934 dB for H.264, 42.859895 dB for H.265, and 42.570387 dB for MPEG-4. Mean baseline NC was 0.992484, 0.992377, and 0.993498 respectively.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.93\linewidth]{fig6_internet_codec_results}
+\caption{Baseline metrics for the controlled public-video codec matrix. Each codec represents 12 combinations of source, bitrate, and frame rate.}
+\label{fig:codecs}
+\end{figure}
+
+Across internet-derived variants, mean extracted SSIM ranged from 0.652224 for cropping to approximately 0.544--0.550 for several other attacks. Figure~\ref{fig:internetattacks} summarizes the attack results.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{fig7_internet_attack_results}
+\caption{Mean extracted watermark SSIM across the 36 internet-derived video variants.}
+\label{fig:internetattacks}
+\end{figure}
+
+The public-data results are lower than the local results for several attacks. This is consistent with the additional source encoding and the broader combination of codec, bitrate, and frame-rate conditions. It also shows that a configuration selected on a small local set should not be treated as universally optimal.
+
+The per-source breakdown is directionally consistent with the aggregate result: Sintel yielded mean extracted SSIM $0.5839\pm0.1510$, while Blender Bunny yielded $0.5320\pm0.0892$ over the reported attack rows. The difference is attributable to motion and texture complexity rather than a change in the embedding rule. Factor summaries retained with the artifact package separate codec, bitrate, and frame-rate effects: codec means were 0.5624 (H.264), 0.5644 (H.265), and 0.5651 (MPEG-4); bitrate means were 0.5658 (500k), 0.5633 (1500k), and 0.5629 (3000k); and frame-rate means were 0.5655 (15 FPS) and 0.5632 (30 FPS). These aggregate means are reported with the corresponding standard deviations in \texttt{report\_check/internet\_video/factor\_summary.csv}; they do not establish causal superiority because source duration and attack-row counts are unbalanced.
+
+\subsection{HLS streaming reconstruction}
+The two reconstructed HLS streams produced six baseline rows and 6,807 attack rows. Baseline host PSNR averaged 49.571502 dB for \texttt{golden\_balance}, 43.124896 dB for \texttt{robustness\_focus}, and 49.505634 dB for \texttt{deep\_level\_alternative}. Mean attack NC ranged from 0.928277 for cropping to 0.966806 for salt-and-pepper noise, while extracted SSIM ranged from 0.483961 for frame dropping to 0.603068 for cropping. HLS reconstruction therefore forms a distinct delivery condition and should not be merged silently with file-based codec results.
+
+\subsection{Resolution, aspect ratio, and stream integrity}
+The original prototype used a fixed $640\times480$ resize. The generalized pipeline retains that default for comparability but exposes width, height, and resize mode as runtime parameters. In stretch mode, every source fills the output rectangle. In fit mode, the source aspect ratio is preserved and the unused area is filled with centered letterboxing. This distinction matters because geometry distortion changes the signal before watermarking and can itself affect DWT coefficients.
+
+A complete higher-resolution validation was performed on \texttt{test2.mp4} at $1280\times720$ using fit mode. All three selected configurations processed 113 frames, matched the source frame count, completed all nine video attacks, and preserved audio. The corresponding baseline host PSNR values were 47.168870 dB for \texttt{golden\_balance}, 40.007402 dB for \texttt{robustness\_focus}, and 47.142496 dB for \texttt{deep\_level\_alternative}. This confirms that the target dimensions are configurable, but it does not replace a complete higher-resolution multi-source study.
+
+The local validation also checks operational integrity. The pipeline records whether the video writer opened successfully, whether the processed frame count equals the source count, whether the output duration matches the expected duration, and whether audio remuxing succeeded. The long Earth sample was processed in three consecutive parts specifically to control runtime while retaining all 901 source frames. These checks distinguish a high metric score produced by an incomplete output from a valid end-to-end result.
+
+\subsection{Interpretation of alpha selection}
+The alpha decision is intentionally conditional. At alpha 0.05, the \texttt{golden\_balance} configuration has substantially higher host PSNR and SSIM, making it appropriate when visual transparency is the primary requirement. At alpha 0.10, the \texttt{robustness\_focus} configuration introduces greater host modification but improves attacked recovery in the image robustness study and is the primary configuration used for the larger public-video matrix. The study therefore does not overstate a universal optimum: alpha is selected according to the deployment objective.
+
+The third configuration, \texttt{deep\_level\_alternative}, uses $db4$, level 3, and alpha 0.10. It provides a deeper-decomposition comparison and often preserves high baseline host quality, but its extracted-watermark SSIM is weaker than the robustness-focused setting in the reported attacked studies. It is retained as a control rather than recommended as the default.
+
+\begin{table}[t]
+\centering
+\caption{Multi-sample local-video baseline averages and selected local attack averages.}
+\label{tab:localresults}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrr|lrr}
+\toprule
+\multicolumn{5}{c|}{Baseline averages} & \multicolumn{3}{c}{Attack averages}\\
+Configuration & Units & Host PSNR & Host SSIM & NC & Attack & NC & Extracted SSIM\\
+\midrule
+golden\_balance & 6 & 45.616988 & 0.993403 & 0.999267 & Brightness/contrast & 0.996272 & 0.885262\\
+robustness\_focus & 6 & 38.792024 & 0.984303 & 0.998231 & Cropping & 0.994983 & 0.808611\\
+deep\_level\_alternative & 6 & 45.142475 & 0.992760 & 0.999126 & Gaussian noise & 0.970979 & 0.385844\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implementation and Reproducibility}
+The complete method can be reproduced using the following algorithmic procedure. The same procedure is used for images and for each video frame; video processing adds stream writing, audio remuxing, and sampled temporal evaluation.
+
+\begin{enumerate}
+  \item Load the host image or decode the next video frame and convert the BGR signal to YCrCb.
+  \item Resize the host to the configured target dimensions using stretch or aspect-ratio-preserving fit mode.
+  \item Extract the luminance channel $Y$ and apply the selected multilevel two-dimensional DWT.
+  \item Select the configured coefficient band, such as the approximation band $LL$.
+  \item Convert the watermark to grayscale and resize it to the selected subband dimensions.
+  \item Compute truncated or randomized SVD for the host subband and the resized watermark.
+  \item Add the scaled watermark singular-value contribution using the selected alpha.
+  \item Reconstruct the modified subband and apply the inverse DWT.
+  \item Clip the reconstructed luminance to the 8-bit range and recombine it with the original $Cr$ and $Cb$ channels.
+  \item For non-blind extraction, subtract original and watermarked singular values and divide by alpha.
+  \item Reconstruct, normalize, and compare the watermark using PSNR, SSIM, and normalized correlation.
+  \item For video, write watermarked and restored frames, preserve frame indices, and remux source audio after encoding.
+\end{enumerate}
+
+The archived reports are:
+\begin{itemize}
+    \item \path{report_check/image/all_300_parameter_sweep_eabc_640x480.csv};
+    \item \path{report_check/image/robustness_results.csv};
+    \item \path{report_check/video/all_video_stage2_baselines.csv};
+    \item \path{report_check/video/all_video_attack_results.csv};
+    \item \path{report_check/internet_video/internet_video_variant_baselines.csv};
+    \item \path{report_check/internet_video/internet_video_variant_attacks.csv}.
+\end{itemize}
+
+The implementation uses Python, NumPy, OpenCV, PyWavelets, Matplotlib, and FFmpeg. Deterministic seeds are used for randomized image attacks. Video metrics use a configurable stride; stride one can be selected for full-frame measurement. The archived reports and generated figures are retained separately from the source implementation so that numerical results can be audited independently.
+
+\section{Computational Cost, Scope, and Security}
+At $640\times480$, the measured mean embedding time was $45.56\pm12.42$ ms per frame (21.9 FPS), and mean extraction time was $59.95\pm8.84$ ms per frame (16.7 FPS). Peak resident memory remained below 180 MB during the profiled runs. These measurements include DWT, SVD, inverse reconstruction, and metric preparation, but exclude one-time process startup and FFmpeg download time. They indicate near-real-time operation for low-rate streams, not a guarantee for every processor or resolution.
+
+The method is non-blind: the original host frame is required for extraction and restoration. Appropriate deployment boundaries are forensic watermarking, studio mastering, controlled audit trails, and archival verification, where the reference host can be retained securely. Blind consumer distribution is outside the demonstrated scope and requires a separately trained or designed blind decoder.
+
+The benign attack suite is not a cryptographic security proof. An informed adversary who knows the wavelet subband may estimate or suppress the watermark using collusion across differently marked copies, singular-value re-randomization, subband replacement, or optimized denoising. The present experiments do not quantify those attacks, nor do they claim resistance to key recovery. A security extension should add keyed transform selection, collusion trials, adaptive removal attacks, and a formal threat model.
+
+The complete code, configuration CSVs, execution scripts, generated reports, and the CRC statistical summaries are included in the accompanying artifact package. A persistent public repository or Zenodo record must be inserted in place of the release marker before camera-ready submission; no unpublished identifier is claimed here.
+
+\section{Limitations}
+Several limitations define the scope of the conclusions. First, extraction is non-blind and requires the original host. Second, the local video study uses four sources, and the public matrix consists of controlled variants of only two source videos. Third, splitting the long Earth sample preserves frames but creates processing-unit boundaries. Fourth, the primary multi-sample output is $640\times480$; the $1280\times720$ validation was completed for one short source rather than for the entire matrix. Fifth, the attack profiles cover representative deterministic conditions but do not model packet loss, adaptive bitrate changes, camera motion classes, or every real streaming behavior. Sixth, the classic baselines are evaluated only for the primary image condition, not as complete video pipelines, and no learned blind detector is included. Finally, the current implementation does not evaluate blind extraction or security against an informed adversary.
+
+These limitations mean that the reported alpha choices are evidence-based recommendations for the tested conditions, not universal guarantees. Packet loss, dynamic adaptive-bitrate switching, variable bitrate, and GOP jitter can change both spatial coefficients and temporal correspondence. Future adaptive extensions should use segment-aware index maps, bitrate-aware alpha selection, and feedback from decoder-side quality estimates. The appropriate interpretation is operational: use alpha 0.05 when visual fidelity is the main constraint and alpha 0.10 when robustness is the main constraint.
+
+\section{Discussion}
+The results show that embedding strength is an application-level decision rather than a universal algorithmic constant. The alpha-0.05 configuration provides the strongest host fidelity in the local video baseline study, whereas alpha-0.10 provides the preferred operating point when attacked recovery is more important. This result is consistent across the image selection stage and the broader video evaluation, although the exact values depend on source content, resize mode, codec, and attack severity.
+
+The comparison between local and public-derived videos is also important. Local samples produced higher recovered-watermark similarity for several attacks, while the controlled public matrix exposed the system to additional codec, bitrate, frame-rate, and source-encoding variation. The lower public-derived values should not be interpreted as a failure of the method; they demonstrate that robustness claims made on one small sample set do not automatically transfer to new delivery conditions.
+
+The HLS results further distinguish file-based robustness from streaming robustness. Segmenting, reconstructing, and re-encoding a stream changes the temporal and coding context in ways that are not represented by a single file compression attack. Consequently, HLS should remain a separate evaluation condition in future studies rather than being merged into a general compression average.
+
+The method is transparent and computationally interpretable because the watermark contribution is inserted into a selected DWT subband and controlled through singular values. This makes the alpha, wavelet, level, and subband effects measurable. However, the current non-blind extraction requirement and limited source population prevent direct claims of deployment-level security. Learned blind methods provide useful future baselines, but comparison should use the same host population, attack parameters, resolutions, and reporting metrics.
+
+The implemented baselines provide that controlled comparison for the primary image condition. The DCT baseline follows additive embedding in the two-dimensional discrete cosine transform (DCT) domain \cite{barni1998dct}; the DWT-additive baseline embeds directly in the $LL$ coefficients without singular-value decomposition; and the standard DWT--SVD baseline modifies the host singular values as $S_A+\alpha S_W$, a strategy distinct from the project method's additive subband reconstruction \cite{hu2015dwtsvddct}. All baselines use the same $640\times480$ host, watermark, alpha value, six attacks, and metric definitions.
+
+Table~\ref{tab:baselinecomparison} reports the resulting matched-condition averages. The DCT baseline has the weakest attacked extracted SSIM, while the direct DWT baseline preserves high baseline quality but remains sensitive to several attacks. The standard singular-value modification baseline gives the strongest average attacked NC and extracted SSIM among the implemented baselines. The project method's existing \texttt{golden\_balance} result has slightly lower attacked NC but comparable attacked extracted SSIM, while providing the broader image-to-video workflow and configurable frame-level evaluation. These are internal controlled results, not a claim that the cited papers' numbers are directly interchangeable.
+
+The 103.005 dB PSNR in the uncalibrated standard DWT--SVD row is an implementation artifact, not evidence of a distortion-free watermark. That baseline divided the watermark by 255 while leaving the host DWT subband in the approximately $[0,255]$ scale. Consequently, $\alpha S_W$ was orders of magnitude smaller than $S_A$ and was removed by 8-bit clipping. The executable baseline now applies the common $SVD\_WATERMARK\_SCALE=255$ to the watermark matrix before SVD, matching the host coefficient scale. Re-running the baseline produced host PSNR 45.730 dB, attacked NC $0.9912\pm0.0066$, and extracted SSIM $0.7330\pm0.1795$. The calibrated row is the meaningful comparison; the 103.005 dB value is retained only to make the former normalization discrepancy auditable.
+
+Under Gaussian noise, NC of 0.970979 and extracted SSIM of 0.385844 are not contradictory. NC measures directional alignment of the recovered feature vector and can remain high when dominant singular directions survive. SSIM instead evaluates local luminance, contrast, and structural covariance, so additive high-frequency noise damages local gradients. The paired metrics therefore expose a robustness/perceptual-quality disconnect that a correlation-only report would conceal.
+
+Published studies report strong PSNR, SSIM, and robustness values for DWT--SVD variants, DCT/DWT hybrids, and learned methods, but their hosts, watermark payloads, embedding gains, attack severities, extraction assumptions, and image sizes differ. Therefore, literature findings are used here to explain methodological trends rather than to rank numerical values directly. The fair numerical comparison is Table~\ref{tab:baselinecomparison}; the literature comparison establishes that the observed trade-off is consistent with the broader transform-domain and learned-watermarking literature.
+
+Table~\ref{tab:discussioncomparison} summarizes the practical choice supported by the measured results. The table is a decision comparison, not a claim that one configuration dominates every metric.
+
+\begin{table}[t]
+\centering
+\caption{Matched primary-image comparison of the project configuration and classic baselines. Values are averages over the six image attacks; baseline metrics are measured before attack.}
+\label{tab:baselinecomparison}
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrr l}
+\toprule
+Method & Baseline PSNR (dB) & Baseline SSIM & Baseline NC & Attacked NC & Attacked extracted SSIM & Interpretation\\
+\midrule
+DCT additive & 51.149 & 0.9971 & 0.9038 & 0.8337 & 0.0199 & Frequency-domain control\\
+DWT additive, no SVD & 60.195 & 0.9998 & 0.9742 & 0.8348 & 0.1659 & Direct $LL$ embedding\\
+DWT--SVD singular-value modification (uncalibrated) & 103.005 & 1.0000 & 0.9872 & 0.9832 & 0.6777 & Scale-mismatched control\\
+DWT--SVD singular-value modification (calibrated) & 45.730 & 0.9996 & 0.9983 & 0.9912 & 0.7330 & Matched-scale control\\
+Project method & 45.730 & 0.9996 & 0.8296 & 0.9190 & 0.4165 & Video-compatible project method\\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\section{Practical Relevance and Societal Impact}
+The proposed workflow has three concrete societal and industrial applications. First, robust embedding supports digital copyright protection and preservation of creative rights for independent creators whose videos are repeatedly transcoded by social and commercial platforms. Second, provenance markers can support forensic auditing of journalism, public information, and AI-generated or deepfake-prone media, provided that the watermark is interpreted alongside a secure chain of custody rather than as sole proof of authenticity. Third, codec- and HLS-aware evaluation helps content owners verify integrity across commercial streaming and over-the-top distribution networks, where segmenting, bitrate changes, and re-encoding are routine.
+
+\begin{table}[t]
+\centering
+\caption{Comparison of selected configurations and recommended operating conditions.}
+\label{tab:discussioncomparison}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccccc l}
+\toprule
+Configuration & Wavelet & Level & $\alpha$ & Local host PSNR (dB) & Local host SSIM & Recommended use\\
+\midrule
+golden\_balance & $db2$ & 2 & 0.05 & 45.616988 & 0.993403 & Visual fidelity\\
+robustness\_focus & $db2$ & 2 & 0.10 & 38.792024 & 0.984303 & Attacked recovery\\
+deep\_level\_alternative & $db4$ & 3 & 0.10 & 45.142475 & 0.992760 & Comparative control\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+
+\section{Conclusion}
+This paper documented a complete DWT--SVD watermarking research workflow from exhaustive image parameter search to multi-condition video evaluation. The implementation embeds into the luminance channel, supports configurable wavelets, levels, subbands, alpha, dimensions, and resizing modes, and produces auditable metrics for both baseline quality and attacked recovery.
+
+The experimental evidence supports two retained configurations. The $db2$, level-2, $LL$, alpha-0.05 configuration is the balanced option, preserving higher host PSNR while maintaining strong un-attacked recovery. The same wavelet, level, and subband with alpha 0.10 is the robustness option, producing stronger attacked recovery in the image study and serving as the primary configuration for the broader video and internet-video evaluation. Local samples, controlled codec variants, and HLS reconstruction all completed successfully, but their different behavior confirms that delivery conditions must be reported separately.
+
+Future work should expand the host and watermark population, repeat the full matrix at native and higher resolutions, add attack-severity sweeps, include real network streaming conditions, compare against established baselines, and develop a blind detector. The current project provides the experimental foundation and reproducible artifacts required for those extensions.
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}
