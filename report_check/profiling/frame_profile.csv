@@ -1,0 +1,3 @@
+width,height,repetitions,wavelet,level,subband,alpha,embed_ms_mean,embed_ms_std,embed_fps,extract_ms_mean,extract_ms_std,extract_fps,peak_tracemalloc_mb
+640,480,20,db2,2,LL,0.1,69.758310,31.889094,14.335210,51.213895,6.012052,19.525951,11.760248
+1280,720,20,db2,2,LL,0.1,139.951315,13.789428,7.145342,123.771775,9.285868,8.079386,33.505529

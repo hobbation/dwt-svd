@@ -1,0 +1,3 @@
+rows,temporal_rows,temporal_mean_nc,temporal_mean_extracted_ssim,temporal_missing_index_rows,metric_stride,temporal_nc_delta_percent,temporal_ssim_delta_percent
+3018,645,0.9790409437156745,0.558343679142439,0,stride_1,0.3639032170178728,-3.1230054485102667
+321,69,0.97549110022025,0.5763428992893473,0,stride_10,0.0,0.0

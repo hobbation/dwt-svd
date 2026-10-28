@@ -1,0 +1,97 @@
+CRC FOLLOW-UP STEPS
+====================
+
+Purpose
+-------
+This file records the evidence work that remains after the reviewer revision
+audit was paused. Do not treat any unfinished rerun as a validated result.
+
+Completed and retained
+----------------------
+1. The calibrated classic baseline was rerun successfully and deterministically:
+     .venv\Scripts\python.exe scripts\run_classic_baselines.py
+2. Frame profiling was rerun at 640x480 and 1280x720:
+     .venv\Scripts\python.exe scripts\profile_watermarking.py ^
+       --image sample\sample.jpg ^
+       --watermark sample\watermark.png ^
+       --output report_check\profiling\frame_profile.csv
+3. Selected test2 stride comparison was rerun:
+     .venv\Scripts\python.exe video_stage2_experiment.py ^
+       --video sample\test2.mp4 --watermark sample\watermark.png ^
+       --output report_check\stride10_test2 --metric-stride 10
+     .venv\Scripts\python.exe video_stage2_experiment.py ^
+       --video sample\test2.mp4 --watermark sample\watermark.png ^
+       --output report_check\stride1_test2 --metric-stride 1
+     .venv\Scripts\python.exe scripts\compare_stride_metrics.py ^
+       --stride-1 report_check\stride1_test2\video_robustness_summary.csv ^
+       --stride-10 report_check\stride10_test2\video_robustness_summary.csv ^
+       --output report_check\profiling\stride_comparison_test2.csv
+
+Observed stride result
+----------------------
+The rerun did NOT support the former claim that stride 1 and stride 10 differ
+by less than 0.15%. For temporal attacks on test2:
+  stride 1:  NC 0.979041, extracted SSIM 0.558344
+  stride 10: NC 0.975491, extracted SSIM 0.576343
+  relative NC difference: +0.364%
+  relative SSIM difference: -3.123%
+
+The manuscript was updated to report these measured values and to describe
+stride 10 as a computational sampling choice rather than an identical
+statistical substitute for stride 1.
+
+Still required
+--------------
+1. Complete the full local-video rerun for:
+     sample\earth_no_audio.mp4
+     sample\milky.mp4
+     sample\test2.mp4
+     sample\test_small2.mp4
+   Use video_stage2_experiment.py with metric stride 10 and retain:
+     - video_stage2_summary.csv
+     - video_robustness_summary.csv
+     - command/environment details
+
+2. Complete the public-video rerun for all 36 variants:
+     .venv\Scripts\python.exe evaluate_internet_video_variants.py ^
+       --root media\internet_samples ^
+       --watermark media\internet_samples\images\watermarks\project_watermark.png ^
+       --output report_check\public_video_rerun ^
+       --metric-stride 10 --width 640 --height 480
+   Validate that exactly 36 baseline variants are present and that the attack
+   report row count is complete before using it in the manuscript.
+
+3. Complete the HLS rerun for both reconstructed files:
+     media\internet_video_results\hls\bunny_trailer_h264_1500k_30fps_reconstructed.mp4
+     media\internet_video_results\hls\sintel_trailer_h264_1500k_30fps_reconstructed.mp4
+   Run video_stage2_experiment.py for each and retain separate output folders.
+
+4. Recalculate all manuscript tables from the completed rerun CSVs. Do not
+   copy values manually from earlier reports.
+
+5. Add a machine-readable experiment manifest containing:
+     - command line;
+     - Python executable and package versions;
+     - operating system;
+     - input file hashes;
+     - output file hashes;
+     - timestamp;
+     - metric stride and configuration.
+
+6. Recompile the Springer manuscript locally with the official LNCS class and
+   verify the final page count is 10--12 pages.
+
+7. Replace the ORCID placeholders and repository URL only after verified
+   metadata is available.
+
+8. Run the required external similarity/plagiarism check.
+
+Important cautions
+------------------
+- The archived 103.005 dB value is historical. Under the current environment,
+  the old scale-mismatched operation can produce infinite PSNR. Do not claim
+  that 103.005 dB was reproduced.
+- The runtime values in frame_profile.csv are current measurements from the
+  reproducible profiling script. Do not reuse older runtime values unless
+  their hardware and profiling method are documented.
+- Do not commit partial directories from interrupted reruns as evidence.
