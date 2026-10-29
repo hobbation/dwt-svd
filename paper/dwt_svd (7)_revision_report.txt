@@ -1,0 +1,40 @@
+Revision report for dwt_svd (7).txt
+
+Scope
+------
+The revised manuscript was created from dwt_svd (6).txt. File 6 was not modified.
+
+Page count
+----------
+Before: 18 pages, as stated in changes_required.txt.
+After: Could not be verified because no LaTeX compiler or PDF page-count tool is available in the workspace.
+
+Applied content reductions
+--------------------------
+- Removed the execution-architecture table and the evaluation-coverage table.
+- Removed the wavelet, local-baseline, and internet-variant figures that were optional under the instructions.
+- Removed the operational-recommendations table.
+- Condensed the introduction, related work, method overview, results discussion, implementation description, limitations, and conclusion.
+- Preserved Figures 1, 3, and 5, Tables 2, 4, and 5 in the revised sequence, the residual-preserving formulation, Pareto selection, 1,200-run validation, stride comparison, per-source results, runtime/memory results, and manifest paragraph.
+
+Placeholders inserted
+---------------------
+- [dataset source citation]: source citation for the Sintel Trailer and Blender Bunny sequences.
+- [repository URL]: public repository link for the code, manifests, and test suite.
+
+Items requiring author resolution
+-------------------------------
+- NUMBER MISMATCH: the abstract and Section 6.4 give Gaussian noise NC 0.970852 and extracted SSIM 0.384270, and brightness/contrast NC 0.996273 and extracted SSIM 0.885149, while Table 4 gives 0.966191 / 0.348597 and 0.996396 / 0.894315. Both sets were retained.
+- Standard deviations and confidence intervals for the local-video table, and extracted SSIM by codec, require the authors' CSV files.
+- References from 2024-2025 must be opened and verified by the authors for title, authors, venue, volume, and DOI: Zhang et al. (2024), Liu et al. (2025), Zhang et al. (2024), and Wang et al. (2024).
+- Issue numbers are absent from the retained entries for Cox et al. (1997), Mallat (1989), Golub and Reinsch (1970), Hosny et al. (2024), Yu et al. (2018), Wang et al. (2004), Barni et al. (1998), Hu and Hsu (2015), Zhang et al. (2024), Liu et al. (2025), and Zhang et al. (2024). These were not invented.
+- The project-method row in the baseline table has attacked NC 0.9190 and extracted SSIM 0.4165, lower than the calibrated conventional DWT-SVD row values 0.9912 and 0.7330 at the same host PSNR. This was not altered.
+- Figures 3 and 5 were not regenerated for black-and-white distinguishability; their source image files require marker or hatching edits.
+- A Turnitin or iThenticate similarity check below 15% and supervisor review remain for the authors.
+
+Validation
+----------
+- The revised source has 15 bibliography entries, all cited in the text.
+- Equation labels and references were added for the typed equations.
+- Table and figure environments are balanced.
+- No new experiments, statistics, references, URLs, or numerical results were invented.
